@@ -14,7 +14,7 @@ globalThis.OUTFITTER_FIXTURES = {
       short: 'Desktop',
       description: 'Complete workstation rig: all coding harnesses, AI TUIs, terminal tools, and browser/MCP utilities.',
       tools: [
-        'claude-code', 'codex', 'muse', 'antigravity-cli', 'opencode', 'pi', 'gemini-cli', 'copilot-cli',
+        'claude-code', 'codex', 'muse', 'antigravity-cli', 'opencode', 'pi', 'omp', 'gemini-cli', 'copilot-cli',
         'boardwalk', 'trailmark', 'quotary', 'codexbar', 'openclaw', 'mercadona-cli',
         'tmux', 'hive', 'gh', 'lazygit', 'fzf', 'delta', 'glow', 'ripgrep', 'fd', 'jq', 'btop',
         'browser-use', 'mcporter', 'oracle', 'summarize', 'wacli', 'hcloud'
@@ -26,7 +26,7 @@ globalThis.OUTFITTER_FIXTURES = {
       short: 'Server',
       description: 'Tuned for Ubuntu home servers & Hetzner VPS agent workers (no desktop GUI or browser dependencies).',
       tools: [
-        'claude-code', 'codex', 'muse', 'antigravity-cli', 'opencode',
+        'claude-code', 'codex', 'muse', 'antigravity-cli', 'opencode', 'omp',
         'boardwalk', 'trailmark', 'openclaw', 'mercadona-cli',
         'tmux', 'hive', 'gh', 'lazygit', 'fzf', 'delta', 'ripgrep', 'fd', 'jq', 'btop',
         'wacli', 'hcloud'
@@ -36,9 +36,9 @@ globalThis.OUTFITTER_FIXTURES = {
       id: 'harnesses',
       name: 'Coding Harnesses Only',
       short: 'Harnesses',
-      description: 'All 8 AI coding harnesses managed cleanly via vendor updaters and mise Node shims.',
+      description: 'All 9 coding harnesses, managed through vendor installers and mise.',
       tools: [
-        'claude-code', 'codex', 'muse', 'antigravity-cli', 'opencode', 'pi', 'gemini-cli', 'copilot-cli'
+        'claude-code', 'codex', 'muse', 'antigravity-cli', 'opencode', 'pi', 'omp', 'gemini-cli', 'copilot-cli'
       ]
     },
     {
@@ -116,14 +116,14 @@ globalThis.OUTFITTER_FIXTURES = {
       binary: 'agy',
       category: 'harnesses',
       backend: 'vendor',
-      package: 'google-deepmind/antigravity-cli',
+      package: 'google-antigravity/antigravity-cli',
       installed: '1.4.2',
       latest: '1.4.2',
       path: '~/.local/bin/agy',
       provenance: 'Vendor standalone binary (~/.local/bin/agy)',
       sudo: false,
       description: 'Google DeepMind agentic coding assistant CLI (agy) with subagents and skills.',
-      installCmd: 'agy self-update --install ~/.local/bin/agy',
+      installCmd: 'curl -fsSL https://antigravity.google/cli/install.sh | bash',
       updateCmd: 'agy update',
       removeCmd: 'rm -f ~/.local/bin/agy'
     },
@@ -160,6 +160,23 @@ globalThis.OUTFITTER_FIXTURES = {
       installCmd: 'mise use --global npm:@earendil-works/pi-coding-agent@latest',
       updateCmd: 'mise upgrade npm:@earendil-works/pi-coding-agent',
       removeCmd: 'mise unuse --global npm:@earendil-works/pi-coding-agent'
+    },
+    {
+      id: 'omp',
+      name: 'Oh My Pi',
+      binary: 'omp',
+      category: 'harnesses',
+      backend: 'mise:github',
+      package: 'can1357/oh-my-pi',
+      installed: null,
+      latest: '19.3.0',
+      path: null,
+      provenance: 'Not installed',
+      sudo: false,
+      description: 'Terminal coding agent with built-in language server integration.',
+      installCmd: 'mise use --global github:can1357/oh-my-pi@latest',
+      updateCmd: 'mise upgrade --global github:can1357/oh-my-pi',
+      removeCmd: 'mise unuse --global github:can1357/oh-my-pi'
     },
     {
       id: 'gemini-cli',

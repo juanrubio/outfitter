@@ -33,7 +33,7 @@ name = "Full Desktop"
 short = "Desktop"
 description = "Complete workstation rig: all coding harnesses, AI TUIs, terminal tools, and browser/MCP utilities."
 tools = [
-  "claude-code", "codex", "muse", "antigravity-cli", "opencode", "pi", "gemini-cli", "copilot-cli",
+  "claude-code", "codex", "muse", "antigravity-cli", "opencode", "pi", "omp", "gemini-cli", "copilot-cli",
   "boardwalk", "trailmark", "quotary", "codexbar", "openclaw", "mercadona-cli", "openusage",
   "tmux", "byobu", "hive", "herdr", "gh", "gh-dash", "lazygit", "fzf", "delta", "glow", "ripgrep", "fd", "jq", "btop",
   "zoxide", "eza", "bat", "dust", "broot", "tig", "htop", "porthole",
@@ -46,7 +46,7 @@ name = "Headless Server / VPS"
 short = "Server"
 description = "Tuned for Ubuntu home servers & Hetzner VPS agent workers (no desktop GUI or browser dependencies)."
 tools = [
-  "claude-code", "codex", "muse", "antigravity-cli", "opencode",
+  "claude-code", "codex", "muse", "antigravity-cli", "opencode", "omp",
   "boardwalk", "trailmark", "openclaw", "mercadona-cli", "openusage",
   "tmux", "byobu", "hive", "herdr", "gh", "gh-dash", "lazygit", "fzf", "delta", "ripgrep", "fd", "jq", "btop",
   "zoxide", "eza", "bat", "dust", "broot", "tig", "htop", "porthole",
@@ -57,9 +57,9 @@ tools = [
 id = "harnesses"
 name = "Coding Harnesses Only"
 short = "Harnesses"
-description = "All 8 AI coding harnesses managed cleanly via vendor updaters and mise Node shims."
+description = "All 9 coding harnesses, managed through vendor installers and mise."
 tools = [
-  "claude-code", "codex", "muse", "antigravity-cli", "opencode", "pi", "gemini-cli", "copilot-cli",
+  "claude-code", "codex", "muse", "antigravity-cli", "opencode", "pi", "omp", "gemini-cli", "copilot-cli",
 ]
 
 [[profiles]]
@@ -127,11 +127,11 @@ name = "Antigravity CLI"
 binary = "agy"
 category = "harnesses"
 backend = "vendor"
-package = "google-deepmind/antigravity-cli"
+package = "google-antigravity/antigravity-cli"
 sudo = false
 profiles = ["desktop", "server", "harnesses"]
 description = "Google DeepMind agentic coding assistant CLI (agy) with subagents and skills."
-install_cmd = "agy self-update --install ~/.local/bin/agy"
+install_cmd = "curl -fsSL https://antigravity.google/cli/install.sh | bash"
 update_cmd = "agy update"
 remove_cmd = "rm -f ~/.local/bin/agy"
 version_args = ["--version"]
@@ -168,6 +168,22 @@ update_cmd = "mise upgrade npm:@earendil-works/pi-coding-agent"
 remove_cmd = "mise unuse --global npm:@earendil-works/pi-coding-agent"
 version_args = ["--version"]
 version_regex = '([0-9]+\.[0-9]+\.[0-9]+)'
+
+[[tools]]
+id = "omp"
+name = "Oh My Pi"
+binary = "omp"
+category = "harnesses"
+backend = "mise:github"
+package = "can1357/oh-my-pi"
+sudo = false
+profiles = ["desktop", "server", "harnesses"]
+description = "Terminal coding agent with built-in language server integration."
+install_cmd = "mise use --global github:can1357/oh-my-pi@latest"
+update_cmd = "mise upgrade --global github:can1357/oh-my-pi"
+remove_cmd = "mise unuse --global github:can1357/oh-my-pi"
+version_args = ["--version"]
+version_regex = '([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)'
 
 [[tools]]
 id = "gemini-cli"

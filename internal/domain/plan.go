@@ -271,6 +271,9 @@ func DefaultInstallCommand(t Tool) string {
 
 // DefaultUpdateCommand synthesizes the canonical update command for a backend.
 func DefaultUpdateCommand(t Tool) string {
+	if t.RequiresGlobalMiseOwnership() {
+		return "mise upgrade --global " + miseSpec(t)
+	}
 	switch t.Backend {
 	case BackendMiseAqua, BackendMiseUbi, BackendMiseGitHub, BackendMiseNPM:
 		spec := miseSpec(t)
@@ -401,6 +404,21 @@ func BuildActionPlan(
 			Sudo:   tool.Sudo || tool.Backend == BackendAPT,
 		}
 
+		if state.Provenance == ProvenanceUnverified ||
+			(tool.RequiresGlobalMiseOwnership() && action != ActionInstall && state.Provenance != ProvenanceMise) {
+			step.FromVersion = state.InstalledVersion
+			step.Blocked = "could not verify ownership of this installation; use its original installer"
+			switch action {
+			case ActionInstall:
+				installs = append(installs, step)
+			case ActionUpdate:
+				updates = append(updates, step)
+			case ActionRemove:
+				removals = append(removals, step)
+			}
+			continue
+		}
+
 		switch action {
 		case ActionInstall:
 			step.ToVersion = state.LatestVersion
@@ -451,7 +469,7 @@ func BuildActionPlan(
 			continue
 		}
 
-		if tool.Backend.RequiresMise() {
+		if step.Blocked == "" && step.RemovePath == "" && tool.Backend.RequiresMise() {
 			requiresMise = true
 		}
 	}

@@ -48,13 +48,14 @@ type Provenance string
 
 // Supported provenance values.
 const (
-	ProvenanceMise     Provenance = "mise"
-	ProvenanceAPT      Provenance = "apt"
-	ProvenanceVendor   Provenance = "vendor"
-	ProvenanceUV       Provenance = "uv"
-	ProvenanceSource   Provenance = "source"
-	ProvenanceExternal Provenance = "external"
-	ProvenanceNone     Provenance = "none"
+	ProvenanceMise       Provenance = "mise"
+	ProvenanceAPT        Provenance = "apt"
+	ProvenanceVendor     Provenance = "vendor"
+	ProvenanceUV         Provenance = "uv"
+	ProvenanceSource     Provenance = "source"
+	ProvenanceExternal   Provenance = "external"
+	ProvenanceUnverified Provenance = "unverified"
+	ProvenanceNone       Provenance = "none"
 )
 
 // CheckStatus describes the state of an asynchronous version check.
@@ -128,6 +129,13 @@ type Tool struct {
 	Disabled     bool        `json:"disabled" toml:"disabled"`
 }
 
+// RequiresGlobalMiseOwnership identifies tools managed only through their
+// explicit global mise request.
+func (t Tool) RequiresGlobalMiseOwnership() bool {
+	return t.Binary == "omp" && t.Backend == BackendMiseGitHub &&
+		(t.Package == "can1357/oh-my-pi" || t.Package == "github:can1357/oh-my-pi")
+}
+
 // ToolState is the observed installation and upstream state for a tool.
 type ToolState struct {
 	InstalledVersion string      `json:"installed_version"`
@@ -159,7 +167,7 @@ func (s ToolState) ShadowRemovalCommand() string {
 
 // IsInstalled reports whether a version was discovered on disk.
 func (s ToolState) IsInstalled() bool {
-	return s.InstalledVersion != ""
+	return s.InstalledVersion != "" || (s.Provenance == ProvenanceUnverified && s.BinaryPath != "")
 }
 
 // ManagedByBackend reports whether the discovered installation is owned by

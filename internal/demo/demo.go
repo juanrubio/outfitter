@@ -70,6 +70,9 @@ var stateSpecs = map[string]stateSpec{
 		provenance: domain.ProvenanceMise,
 		detail:     "Managed by mise (npm:@earendil-works/pi-coding-agent)",
 	},
+	"omp": {
+		latest: "19.3.0", provenance: domain.ProvenanceNone, detail: "Not installed",
+	},
 	"gemini-cli": {
 		latest: "0.43.0", provenance: domain.ProvenanceNone, detail: "Not installed",
 	},

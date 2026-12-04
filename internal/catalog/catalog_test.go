@@ -21,11 +21,11 @@ func TestLoadDefault(t *testing.T) {
 		t.Fatalf("settings = %#v, want %#v", cat.Settings, domain.DefaultSettings())
 	}
 
-	if len(cat.Tools) != 49 {
-		t.Fatalf("tools = %d, want 49", len(cat.Tools))
+	if len(cat.Tools) != 50 {
+		t.Fatalf("tools = %d, want 50", len(cat.Tools))
 	}
 	wantIDs := []string{
-		"claude-code", "codex", "muse", "antigravity-cli", "opencode", "pi", "gemini-cli", "copilot-cli",
+		"claude-code", "codex", "muse", "antigravity-cli", "opencode", "pi", "omp", "gemini-cli", "copilot-cli",
 		"boardwalk", "trailmark", "quotary", "codexbar", "mercadona-cli", "openusage",
 		"tmux", "byobu", "hive", "herdr", "gh", "gh-dash", "lazygit", "fzf", "delta", "glow", "ripgrep", "fd", "jq", "btop",
 		"zoxide", "eza", "bat", "dust", "broot", "tig", "htop", "porthole",
@@ -49,7 +49,7 @@ func TestLoadDefault(t *testing.T) {
 		title string
 		count int
 	}{
-		{"harnesses", 1, "CODING HARNESSES", 8},
+		{"harnesses", 1, "CODING HARNESSES", 9},
 		{"ai-tuis", 2, "AI TUIS & PERSONAL TOOLS", 6},
 		{"terminal", 3, "TERMINAL & SESSION MANAGEMENT", 22},
 		{"utilities", 4, "AGENT & CLI UTILITIES", 13},
@@ -65,9 +65,9 @@ func TestLoadDefault(t *testing.T) {
 	}
 
 	profiles := map[string]int{
-		"desktop":   49,
-		"server":    39,
-		"harnesses": 8,
+		"desktop":   50,
+		"server":    40,
+		"harnesses": 9,
 		"minimal":   10,
 	}
 	for id, want := range profiles {
@@ -81,14 +81,14 @@ func TestLoadDefault(t *testing.T) {
 		}
 	}
 
-	if got := len(cat.Profiles[0].Tools); got != 49 {
-		t.Fatalf("desktop profile has %d tools, want 49", got)
+	if got := len(cat.Profiles[0].Tools); got != 50 {
+		t.Fatalf("desktop profile has %d tools, want 50", got)
 	}
-	if got := len(cat.Profiles[1].Tools); got != 39 {
-		t.Fatalf("server profile has %d tools, want 39", got)
+	if got := len(cat.Profiles[1].Tools); got != 40 {
+		t.Fatalf("server profile has %d tools, want 40", got)
 	}
-	if got := len(cat.Profiles[2].Tools); got != 8 {
-		t.Fatalf("harnesses profile has %d tools, want 8", got)
+	if got := len(cat.Profiles[2].Tools); got != 9 {
+		t.Fatalf("harnesses profile has %d tools, want 9", got)
 	}
 	if got := len(cat.Profiles[3].Tools); got != 10 {
 		t.Fatalf("minimal profile has %d tools, want 10", got)
@@ -141,6 +141,8 @@ func TestLoadDefault(t *testing.T) {
 	}
 
 	assertTool(t, cat, "codex", "OpenAI Codex CLI", "codex", "harnesses", domain.BackendMiseNPM, "@openai/codex")
+	assertTool(t, cat, "antigravity-cli", "Antigravity CLI", "agy", "harnesses", domain.BackendVendor, "google-antigravity/antigravity-cli")
+	assertTool(t, cat, "omp", "Oh My Pi", "omp", "harnesses", domain.BackendMiseGitHub, "can1357/oh-my-pi")
 	assertTool(t, cat, "boardwalk", "Boardwalk", "boardwalk", "ai-tuis", domain.BackendMiseUbi, "juanrubio/boardwalk")
 	assertTool(t, cat, "trailmark", "Trailmark", "trailmark", "ai-tuis", domain.BackendMiseUbi, "juanrubio/trailmark")
 	assertTool(t, cat, "quotary", "Quotary", "quotary", "ai-tuis", domain.BackendMiseUbi, "juanrubio/quotary")
@@ -282,8 +284,8 @@ tools = ["tmux", "gh", "claude-code", "codex", "openclaw", "boardwalk", "ripgrep
 		t.Fatal(err)
 	}
 
-	if len(cat.Tools) != 50 {
-		t.Fatalf("tools = %d, want 50", len(cat.Tools))
+	if len(cat.Tools) != 51 {
+		t.Fatalf("tools = %d, want 51", len(cat.Tools))
 	}
 	if len(cat.Categories) != 4 {
 		t.Fatalf("categories = %d, want 4", len(cat.Categories))
@@ -390,8 +392,8 @@ disabled = true
 	if _, ok := cat.ToolByID("btop"); ok {
 		t.Fatal("disabled btop should not be active")
 	}
-	if len(cat.Tools) != 48 {
-		t.Fatalf("tools = %d, want 48", len(cat.Tools))
+	if len(cat.Tools) != 49 {
+		t.Fatalf("tools = %d, want 49", len(cat.Tools))
 	}
 
 	for _, profileID := range []string{"desktop", "server"} {
@@ -672,8 +674,8 @@ func TestLoadFromEmptyBytes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cat.Tools) != 49 {
-		t.Fatalf("tools = %d, want 49", len(cat.Tools))
+	if len(cat.Tools) != 50 {
+		t.Fatalf("tools = %d, want 50", len(cat.Tools))
 	}
 }
 
@@ -685,8 +687,8 @@ func TestLoadUsesDefaultUserCatalogWhenPresent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cat.Tools) != 49 {
-		t.Fatalf("tools without user catalog = %d, want 49", len(cat.Tools))
+	if len(cat.Tools) != 50 {
+		t.Fatalf("tools without user catalog = %d, want 50", len(cat.Tools))
 	}
 
 	dir := filepath.Join(home, ".config", "outfitter")

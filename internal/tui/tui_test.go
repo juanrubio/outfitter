@@ -283,8 +283,8 @@ func TestAcceptanceNavigationAndPlanMutations(t *testing.T) {
 	}
 
 	pressKey(m, tea.KeyPgDown, "")
-	if m.selected != "quotary" {
-		t.Fatalf("pgdown selected %q, want quotary", m.selected)
+	if m.selected != "trailmark" {
+		t.Fatalf("pgdown selected %q, want trailmark", m.selected)
 	}
 	pressKey(m, tea.KeyPgUp, "")
 	if m.selected != "claude-code" {
@@ -333,8 +333,10 @@ func TestAcceptanceNavigationAndPlanMutations(t *testing.T) {
 	m.rebuildPlan()
 	m.selected = "codex"
 	pressKey(m, 'g', "g")
-	if m.actions["gemini-cli"] != domain.ActionInstall || m.actions["copilot-cli"] != domain.ActionInstall {
-		t.Fatal("g did not queue installs for uninstalled category tools")
+	for _, id := range []string{"omp", "gemini-cli", "copilot-cli"} {
+		if m.actions[id] != domain.ActionInstall {
+			t.Errorf("g did not queue install for %s: %q", id, m.actions[id])
+		}
 	}
 	if m.actions["codex"] != domain.ActionUpdate || m.actions["muse"] != domain.ActionUpdate {
 		t.Fatal("g did not queue updates for outdated category tools")
@@ -356,7 +358,7 @@ func TestFilterCycling(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.filter != filterAll || !strings.Contains(m.View().Content, "[ All (49) ]") {
+	if m.filter != filterAll || !strings.Contains(m.View().Content, "[ All (50) ]") {
 		t.Fatalf("initial filter = %q", m.filter)
 	}
 
@@ -387,7 +389,7 @@ func TestFilterCycling(t *testing.T) {
 		t.Fatalf("filter = %q", m.filter)
 	}
 	pressKey(m, 'f', "f")
-	if m.filter != filterUninstalled || !strings.Contains(m.View().Content, "[ Not installed (10) ]") {
+	if m.filter != filterUninstalled || !strings.Contains(m.View().Content, "[ Not installed (11) ]") {
 		t.Fatalf("filter = %q", m.filter)
 	}
 	pressKey(m, 'f', "f")

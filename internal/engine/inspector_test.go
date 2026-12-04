@@ -171,6 +171,73 @@ func TestInspectLocalAllBackends(t *testing.T) {
 // by dpkg: a stray /usr/bin copy of a mise tool, a manually installed
 // /usr/local/bin binary, and a self-built copy of an apt tool. None of
 // them may be reported as APT packages, because apt cannot update them.
+func TestInspectLocalOMPRequiresMatchingMiseInstallation(t *testing.T) {
+	t.Parallel()
+	tool := testTool("omp", "omp", domain.BackendMiseGitHub, "can1357/oh-my-pi")
+	cat := testCatalog(tool)
+	for _, test := range []struct {
+		name   string
+		bin    string
+		target string
+	}{
+		{"npm user prefix", ".local/bin/omp", ".local/lib/node_modules/@oh-my-pi/pi-coding-agent/omp"},
+		{"npm with mise Node", ".local/share/mise/installs/node/24/bin/omp", ".local/share/mise/installs/node/24/lib/node_modules/@oh-my-pi/pi-coding-agent/omp"},
+		{"mise shim", ".local/share/mise/shims/omp", ".local/bin/mise"},
+		{"Bun custom global directory", ".bun/bin/omp", "custom/node_modules/@oh-my-pi/pi-coding-agent/omp"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			home := t.TempDir()
+			bin := filepath.Join(home, test.bin)
+			target := filepath.Join(home, test.target)
+			writeTestFile(t, target, "package launcher", 0o755)
+			symlinkOrFatal(t, target, bin)
+			inspector := &Inspector{
+				HomeDir:  home,
+				LookPath: lookPathFromMap(map[string]string{"omp": bin}),
+				Runner: &fakeRunner{respond: func(_ context.Context, _ string, args ...string) ([]byte, error) {
+					if len(args) > 0 && args[0] == "ls" {
+						return []byte(`{"node":[{"version":"24.0.0"}]}`), nil
+					}
+					if test.name == "mise shim" {
+						t.Errorf("unverified shim executed with %v", args)
+					}
+					return []byte("omp/19.4.2"), nil
+				}},
+			}
+			states := inspector.InspectLocal(context.Background(), cat)
+			if state := states[tool.ID]; state.Provenance != domain.ProvenanceUnverified {
+				t.Fatalf("OMP state = %+v, want unverified provenance", state)
+			}
+			for _, action := range []domain.DesiredAction{domain.ActionInstall, domain.ActionUpdate, domain.ActionRemove} {
+				plan := domain.BuildActionPlan(cat.Tools, states, map[string]domain.DesiredAction{tool.ID: action}, false, "")
+				steps := plan.Steps()
+				if len(steps) != 1 || steps[0].Blocked == "" || plan.BootstrapStep != nil {
+					t.Fatalf("plan = %+v, want one blocked %s without bootstrap", plan, action)
+				}
+			}
+		})
+	}
+}
+
+func TestOMPMiseOwnershipUsesExactBackend(t *testing.T) {
+	t.Parallel()
+	tool := testTool("omp", "omp", domain.BackendMiseGitHub, "can1357/oh-my-pi")
+	installed := make(map[string]miseInstalled)
+	addMiseIndex(installed, "ubi:can1357/oh-my-pi", miseInstalled{Version: "19.4.2", Active: true})
+	if _, ok := lookupMise(installed, tool); ok {
+		t.Fatal("ubi install counted as the GitHub backend")
+	}
+	addMiseIndex(installed, "oh-my-pi", miseInstalled{Version: "19.4.3", Active: true})
+	if _, ok := lookupMise(installed, tool); ok {
+		t.Fatal("registry alias counted as the explicit GitHub key")
+	}
+	addMiseIndex(installed, "github:can1357/oh-my-pi", miseInstalled{Version: "19.4.2"})
+	if entry, ok := lookupMise(installed, tool); !ok || entry.Version != "19.4.2" {
+		t.Fatalf("GitHub inventory entry = %+v, found %t", entry, ok)
+	}
+}
+
 func TestInspectLocalUnmanagedSystemBinariesAreExternal(t *testing.T) {
 	t.Parallel()
 	home := t.TempDir()

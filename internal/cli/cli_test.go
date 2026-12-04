@@ -142,8 +142,8 @@ func TestStatusHumanAndJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &entries); err != nil {
 		t.Fatalf("status --json is not valid JSON: %v\n%s", err, out)
 	}
-	if len(entries) != 49 {
-		t.Fatalf("status entries = %d, want 49", len(entries))
+	if len(entries) != 50 {
+		t.Fatalf("status entries = %d, want 50", len(entries))
 	}
 	found := false
 	for _, entry := range entries {
@@ -224,8 +224,8 @@ func TestCheckHumanJSONAndCache(t *testing.T) {
 	if payload.OutdatedCount != 1 || len(payload.Updates) != 1 || payload.Updates[0] != "codex" {
 		t.Fatalf("unexpected check payload: %+v", payload)
 	}
-	if len(payload.Tools) != 49 {
-		t.Fatalf("check tools = %d, want 49", len(payload.Tools))
+	if len(payload.Tools) != 50 {
+		t.Fatalf("check tools = %d, want 50", len(payload.Tools))
 	}
 }
 
@@ -431,6 +431,28 @@ func TestInstallDryRunAndUnknown(t *testing.T) {
 	}
 	if len(plan.Installations) != 1 {
 		t.Fatalf("installations = %d, want 1", len(plan.Installations))
+	}
+
+	inspectLocal := deps.InspectLocal
+	deps.InspectLocal = func(ctx context.Context, cat *catalog.Catalog) map[string]domain.ToolState {
+		states := inspectLocal(ctx, cat)
+		delete(states, "antigravity-cli")
+		delete(states, "omp")
+		return states
+	}
+	out, err = runCLI(t, deps, "install", "antigravity-cli", "omp", "--dry-run")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"install antigravity-cli",
+		"$ curl -fsSL https://antigravity.google/cli/install.sh | bash",
+		"install omp",
+		"$ mise use --global github:can1357/oh-my-pi@latest",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("install dry-run missing %q:\n%s", want, out)
+		}
 	}
 
 	_, err = runCLI(t, deps, "install", "not-a-tool", "--dry-run")
@@ -843,7 +865,7 @@ func TestCatalogExportParses(t *testing.T) {
 	if err != nil {
 		t.Fatalf("exported catalog does not parse: %v\n%s", err, out)
 	}
-	if len(parsed.Tools) != 49 || len(parsed.Profiles) != 4 {
+	if len(parsed.Tools) != 50 || len(parsed.Profiles) != 4 {
 		t.Fatalf("exported catalog has %d tools and %d profiles", len(parsed.Tools), len(parsed.Profiles))
 	}
 }

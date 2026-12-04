@@ -143,10 +143,20 @@ func (i *Inspector) InspectLocal(ctx context.Context, cat *catalog.Catalog) map[
 	misePath, miseFound := FindMise(i.LookPath, i.HomeDir)
 	installedByMise := make(map[string]miseInstalled)
 	if miseFound {
-		installedByMise = i.readMiseInstalled(ctx, misePath)
+		installedByMise = i.readMiseInventory(ctx, misePath, false)
 	}
 
 	for _, tool := range cat.Tools {
+		if miseFound && tool.RequiresGlobalMiseOwnership() {
+			global := i.readMiseInventory(ctx, misePath, true)
+			state := i.inspectTool(ctx, tool, global)
+			if state.Provenance == domain.ProvenanceNone && (hasOhMyPiRequest(global) || hasOhMyPiRequest(installedByMise)) {
+				state.Provenance = domain.ProvenanceUnverified
+				state.ProvenanceDetail = "Existing mise request; use mise to manage the configured installation"
+			}
+			states[tool.ID] = state
+			continue
+		}
 		states[tool.ID] = i.inspectTool(ctx, tool, installedByMise)
 	}
 	return states
@@ -232,7 +242,8 @@ func (i *Inspector) inspectTool(
 				"External installation (%s)", displayPath(i.HomeDir, state.BinaryPath))
 		}
 	}
-	if installedVersion == "" {
+	// An unresolved mise shim can auto-install on execution, even for --version.
+	if installedVersion == "" && provenance != domain.ProvenanceUnverified {
 		installedVersion = i.binaryVersion(ctx, tool, state.BinaryPath)
 	}
 	state.InstalledVersion = NormalizeVersion(installedVersion)
@@ -241,7 +252,9 @@ func (i *Inspector) inspectTool(
 			state.RemovalCommand = cmd
 		}
 	}
-	i.detectShadow(ctx, tool, &state, foundOnPath, miseManaged, resolvedPath)
+	if !tool.RequiresGlobalMiseOwnership() {
+		i.detectShadow(ctx, tool, &state, foundOnPath, miseManaged, resolvedPath)
+	}
 	return state
 }
 
@@ -284,6 +297,12 @@ func (i *Inspector) classify(
 		return domain.ProvenanceMise, miseDetail
 	}
 
+	// An omp launcher can be a shim or point into a package-manager tree.
+	// Only the matching mise inventory entry proves this backend owns it.
+	if tool.RequiresGlobalMiseOwnership() {
+		return domain.ProvenanceUnverified, "No matching mise installation (github:can1357/oh-my-pi)"
+	}
+
 	normalized := filepath.ToSlash(resolvedPath)
 	switch {
 	case strings.Contains(normalized, "mise/installs/") || strings.Contains(normalized, "mise/shims/"):
@@ -294,7 +313,6 @@ func (i *Inspector) classify(
 		return domain.ProvenanceVendor, fmt.Sprintf(
 			"Vendor bundle (%s)", displayPath(i.HomeDir, resolvedPath))
 	}
-
 	if tool.Backend == domain.BackendVendor && pathWithin(binaryPath, binDir) {
 		return domain.ProvenanceVendor, fmt.Sprintf(
 			"Vendor binary (%s)", displayPath(i.HomeDir, binaryPath))
@@ -406,11 +424,16 @@ type miseInstalled struct {
 	Version     string
 	InstallPath string
 	Active      bool
+	Missing     bool
 }
 
-func (i *Inspector) readMiseInstalled(ctx context.Context, misePath string) map[string]miseInstalled {
+func (i *Inspector) readMiseInventory(ctx context.Context, misePath string, global bool) map[string]miseInstalled {
 	index := make(map[string]miseInstalled)
-	out, err := i.Runner.Run(ctx, misePath, "ls", "--installed", "--json")
+	args := []string{"ls", "--installed", "--json"}
+	if global {
+		args = []string{"ls", "--global", "--json", "--cd", "/"}
+	}
+	out, err := i.Runner.Run(ctx, misePath, args...)
 	if err != nil || len(bytes.TrimSpace(out)) == 0 {
 		return index
 	}
@@ -442,17 +465,16 @@ func (i *Inspector) readMiseInstalled(ctx context.Context, misePath string) map[
 
 func addMiseEntries(index map[string]miseInstalled, groupKey string, entries []miseEntry) {
 	for _, entry := range entries {
-		if entry.Installed != nil && !*entry.Installed {
-			continue
-		}
+		missing := entry.Installed != nil && !*entry.Installed
 		version := NormalizeVersion(entry.Version)
-		if version == "" {
+		if version == "" && !missing {
 			continue
 		}
 		installed := miseInstalled{
 			Version:     version,
 			InstallPath: entry.InstallPath,
 			Active:      entry.Active != nil && *entry.Active,
+			Missing:     missing,
 		}
 		key := entry.Name
 		if key == "" {
@@ -468,7 +490,8 @@ func addMiseEntries(index map[string]miseInstalled, groupKey string, entries []m
 func addMiseIndex(index map[string]miseInstalled, key string, installed miseInstalled) {
 	for _, candidate := range miseKeyVariants(key) {
 		if previous, ok := index[candidate]; ok {
-			if previous.Active || !installed.Active {
+			if (!previous.Missing && installed.Missing) ||
+				(previous.Missing == installed.Missing && (previous.Active || !installed.Active)) {
 				continue
 			}
 		}
@@ -477,12 +500,22 @@ func addMiseIndex(index map[string]miseInstalled, key string, installed miseInst
 }
 
 func lookupMise(index map[string]miseInstalled, tool domain.Tool) (miseInstalled, bool) {
+	if tool.RequiresGlobalMiseOwnership() {
+		installed, ok := index["github:can1357/oh-my-pi"]
+		return installed, ok && !installed.Missing
+	}
 	for _, key := range miseLookupKeys(tool) {
-		if installed, ok := index[key]; ok {
+		if installed, ok := index[key]; ok && !installed.Missing {
 			return installed, true
 		}
 	}
 	return miseInstalled{}, false
+}
+
+func hasOhMyPiRequest(index map[string]miseInstalled) bool {
+	_, github := index["github:can1357/oh-my-pi"]
+	_, alias := index["oh-my-pi"]
+	return github || alias
 }
 
 func miseLookupKeys(tool domain.Tool) []string {

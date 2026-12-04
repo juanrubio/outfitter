@@ -13,7 +13,7 @@
 
 **Outfitter** is a keyboard-first TUI and scriptable CLI for installing, inspecting, selecting, and bulk-updating the command-line tools and coding harnesses used for AI-assisted software development on Debian and Ubuntu Linux.
 
-An AI development environment today spans incompatible installation channels: coding harnesses (`claude`, `codex`, `muse`, `agy`, `opencode`, `pi`, `gemini`, `copilot`), terminal workspaces (`tmux`, `hive`, `lazygit`), personal AI TUIs (`boardwalk`, `trailmark`, `quotary`, `codexbar`, `openclaw`, `mercadona-cli`), Python/uv agent tools (`browser-use`), and system utilities (`gh`, `fzf`, `delta`, `glow`, `ripgrep`, `fd`, `jq`, `btop`). Keeping these installed and updated across desktop workstations and headless Ubuntu servers requires remembering a half-dozen package managers, vendor scripts, and Node/Python runtime quirks.
+An AI development environment today spans incompatible installation channels: coding harnesses (`claude`, `codex`, `muse`, `agy`, `opencode`, `pi`, `omp`, `gemini`, `copilot`), terminal workspaces (`tmux`, `hive`, `lazygit`), personal AI TUIs (`boardwalk`, `trailmark`, `quotary`, `codexbar`, `openclaw`, `mercadona-cli`), Python/uv agent tools (`browser-use`), and system utilities (`gh`, `fzf`, `delta`, `glow`, `ripgrep`, `fd`, `jq`, `btop`). Keeping these installed and updated across desktop workstations and headless Ubuntu servers requires remembering a half-dozen package managers, vendor scripts, and Node/Python runtime quirks.
 
 Outfitter provides:
 1. **A curated, extensible catalog** organized into four categories (**Coding Harnesses**, **AI TUIs & Personal Tools**, **Terminal & Session Management**, and **Agent & CLI Utilities**) with built-in selection profiles (**Full Desktop**, **Headless Server / VPS**, **Harnesses Only**, **Minimal**).
@@ -86,7 +86,7 @@ When Outfitter starts and detects that `mise` is not on `PATH` (and not at `~/.l
 
 ## 4. Built-In Opinionated Catalog
 
-Outfitter ships with 49 curated tools across 4 categories and 4 preset profiles. The embedded source of truth is `internal/catalog/default_catalog.toml`; `outfitter catalog show` reports the effective counts and `outfitter catalog export` prints the same catalog.
+Outfitter ships with 50 curated tools across 4 categories and 4 preset profiles. The embedded source of truth is `internal/catalog/default_catalog.toml`. Use `outfitter catalog show` for the effective counts and `outfitter catalog export` to print the catalog.
 
 ### Category 1: Coding Harnesses (`harnesses`)
 | ID | Name | Binary | Backend | Default Profiles | Description |
@@ -94,9 +94,10 @@ Outfitter ships with 49 curated tools across 4 categories and 4 preset profiles.
 | `claude-code` | Claude Code | `claude` | `vendor` (`anthropic/claude-code`) | `desktop`, `server`, `harnesses`, `minimal` | Anthropic agentic coding CLI with MCP servers, hooks, skills, and memory. |
 | `codex` | OpenAI Codex CLI | `codex` | `mise:npm` (`@openai/codex`) | `desktop`, `server`, `harnesses`, `minimal` | OpenAI local coding agent CLI with session logs and reasoning controls. |
 | `muse` | Muse Code | `muse` | `vendor` (`api.meta.ai/muse-code (muse-stable)`) | `desktop`, `server`, `harnesses` | Meta agentic coding CLI driving Wonder and Wonder Full models. |
-| `antigravity-cli` | Antigravity CLI | `agy` | `vendor` (`google-deepmind/antigravity-cli`) | `desktop`, `server`, `harnesses` | Google DeepMind agentic coding assistant CLI (agy) with subagents and skills. |
+| `antigravity-cli` | Antigravity CLI | `agy` | `vendor` (`google-antigravity/antigravity-cli`) | `desktop`, `server`, `harnesses` | Google DeepMind agentic coding assistant CLI (agy) with subagents and skills. |
 | `opencode` | OpenCode v2 | `opencode` | `vendor` (`sst/opencode`) | `desktop`, `server`, `harnesses` | Terminal-native AI coding agent (v2) with multi-provider support. |
 | `pi` | Pi Coding Agent | `pi` | `mise:npm` (`@earendil-works/pi-coding-agent`) | `desktop`, `harnesses` | Minimalist, hackable terminal coding harness by Earendil Works. |
+| `omp` | Oh My Pi | `omp` | `mise:github` (`can1357/oh-my-pi`) | `desktop`, `server`, `harnesses` | Terminal coding agent with built-in language server integration. |
 | `gemini-cli` | Gemini CLI | `gemini` | `mise:npm` (`@google/gemini-cli`) | `desktop`, `harnesses` | Google open-source Gemini terminal coding agent. |
 | `copilot-cli` | GitHub Copilot CLI | `copilot` | `mise:npm` (`@github/copilot`) | `desktop`, `harnesses` | GitHub Copilot agentic command-line assistant. |
 
