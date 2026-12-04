@@ -195,6 +195,13 @@ func (i *Inspector) inspectTool(
 			}
 		}
 	}
+	if state.BinaryPath == "" {
+		if candidate := i.openCodeVendorPath(tool); candidate != "" {
+			if executable, err := i.LookPath(candidate); err == nil {
+				state.BinaryPath = executable
+			}
+		}
+	}
 
 	entry, miseManaged := lookupMise(installedByMise, tool)
 	if miseManaged {
@@ -313,7 +320,11 @@ func (i *Inspector) classify(
 		return domain.ProvenanceVendor, fmt.Sprintf(
 			"Vendor bundle (%s)", displayPath(i.HomeDir, resolvedPath))
 	}
-	if tool.Backend == domain.BackendVendor && pathWithin(binaryPath, binDir) {
+	if native := i.openCodeVendorPath(tool); native != "" {
+		if resolvedPath == native || binaryPath == native || sameResolvedPath(binaryPath, native) {
+			return domain.ProvenanceVendor, fmt.Sprintf("Vendor binary (%s)", displayPath(i.HomeDir, native))
+		}
+	} else if tool.Backend == domain.BackendVendor && pathWithin(binaryPath, binDir) {
 		return domain.ProvenanceVendor, fmt.Sprintf(
 			"Vendor binary (%s)", displayPath(i.HomeDir, binaryPath))
 	}
@@ -326,6 +337,23 @@ func (i *Inspector) classify(
 	}
 	return domain.ProvenanceExternal, fmt.Sprintf(
 		"External installation (%s)", displayPath(i.HomeDir, binaryPath))
+}
+
+func (i *Inspector) openCodeVendorPath(tool domain.Tool) string {
+	if i.HomeDir == "" || tool.Backend != domain.BackendVendor || tool.Binary != "opencode" {
+		return ""
+	}
+	return filepath.Join(i.HomeDir, ".opencode", "bin", tool.Binary)
+}
+
+// sameResolvedPath checks directory symlinks as well as symlinks to the file.
+func sameResolvedPath(first, second string) bool {
+	resolvedFirst, err := filepath.EvalSymlinks(first)
+	if err != nil {
+		return false
+	}
+	resolvedSecond, err := filepath.EvalSymlinks(second)
+	return err == nil && resolvedFirst == resolvedSecond
 }
 
 func (i *Inspector) readMuseVersion() string {
@@ -856,6 +884,9 @@ func (i *Inspector) vendorLatest(ctx context.Context, tool domain.Tool, token st
 	}
 	if tool.Binary == "codexbar" {
 		return i.githubLatest(ctx, "steipete/CodexBar", token)
+	}
+	if tool.Binary == "opencode" && tool.Package == "@opencode/cli" {
+		return i.npmLatest(ctx, tool.Package)
 	}
 	if _, _, ok := githubRepo(tool.Package); ok {
 		return i.githubLatest(ctx, tool.Package, token)

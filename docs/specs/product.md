@@ -73,7 +73,7 @@ When Outfitter starts and detects that `mise` is not on `PATH` (and not at `~/.l
 | **Mise NPM Global** | `mise:npm` | `mise use --global npm:<pkg>@latest` | `mise upgrade npm:<pkg>` | `mise unuse --global npm:<pkg>` |
 | **Mise Python (`uv`)** | `mise:pipx` / `uv` | `uv tool install <pkg>` (via `mise x uv --`) | `uv tool upgrade <pkg>` | `uv tool uninstall <pkg>` |
 | **Debian / Ubuntu APT** | `apt` | `sudo apt-get install -y <pkg>` (with optional repo keyring setup for `gh`) | `sudo apt-get install --only-upgrade -y <pkg>` | `sudo apt-get remove -y <pkg>` |
-| **Vendor Native** | `vendor` | Runs verified vendor installer or downloads official bundle (`claude`, `muse`, `agy`, `opencode`, `codexbar`) | Runs native self-updater (`claude update`, `opencode upgrade`, `muse --update`) or replaces bundle | Removes binary and managed version directory (`~/.local/bin/<bin>`) |
+| **Vendor Native** | `vendor` | Runs a vendor installer or downloads the official bundle (`claude`, `muse`, `agy`, `opencode`, `codexbar`) | Runs the native updater, re-runs the installer, or replaces the bundle | Removes the vendor-managed executable and related installation files |
 | **Local Source Build** | `source` | Fallback for unreleased local repos (e.g., `quotary`): runs `go build` in configured `source_dir` and installs to `~/.local/bin` | Rebuilds from `source_dir` HEAD | Removes `~/.local/bin/<bin>` |
 
 ### 3.3 Handling Special Cases
@@ -95,7 +95,7 @@ Outfitter ships with 50 curated tools across 4 categories and 4 preset profiles.
 | `codex` | OpenAI Codex CLI | `codex` | `mise:npm` (`@openai/codex`) | `desktop`, `server`, `harnesses`, `minimal` | OpenAI local coding agent CLI with session logs and reasoning controls. |
 | `muse` | Muse Code | `muse` | `vendor` (`api.meta.ai/muse-code (muse-stable)`) | `desktop`, `server`, `harnesses` | Meta agentic coding CLI driving Wonder and Wonder Full models. |
 | `antigravity-cli` | Antigravity CLI | `agy` | `vendor` (`google-antigravity/antigravity-cli`) | `desktop`, `server`, `harnesses` | Google DeepMind agentic coding assistant CLI (agy) with subagents and skills. |
-| `opencode` | OpenCode v2 | `opencode` | `vendor` (`sst/opencode`) | `desktop`, `server`, `harnesses` | Terminal-native AI coding agent (v2) with multi-provider support. |
+| `opencode` | OpenCode v2 | `opencode` | `vendor` (`@opencode/cli`) | `desktop`, `server`, `harnesses` | Terminal coding agent with multi-provider support. The v2 installer manages `~/.opencode/bin/opencode`. |
 | `pi` | Pi Coding Agent | `pi` | `mise:npm` (`@earendil-works/pi-coding-agent`) | `desktop`, `harnesses` | Minimalist, hackable terminal coding harness by Earendil Works. |
 | `omp` | Oh My Pi | `omp` | `mise:github` (`can1357/oh-my-pi`) | `desktop`, `server`, `harnesses` | Terminal coding agent with built-in language server integration. |
 | `gemini-cli` | Gemini CLI | `gemini` | `mise:npm` (`@google/gemini-cli`) | `desktop`, `harnesses` | Google open-source Gemini terminal coding agent. |

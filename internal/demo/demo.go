@@ -63,7 +63,7 @@ var stateSpecs = map[string]stateSpec{
 	"opencode": {
 		installed: "2.0.23", latest: "2.0.23", path: "~/.opencode/bin/opencode",
 		provenance: domain.ProvenanceVendor,
-		detail:     "Vendor installer symlinked in ~/.local/bin/opencode",
+		detail:     "Vendor binary (~/.opencode/bin/opencode)",
 	},
 	"pi": {
 		installed: "1.3.0", latest: "1.3.0", path: "~/.local/share/mise/shims/pi",

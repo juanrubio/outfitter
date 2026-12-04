@@ -133,16 +133,16 @@ globalThis.OUTFITTER_FIXTURES = {
       binary: 'opencode',
       category: 'harnesses',
       backend: 'vendor',
-      package: 'sst/opencode',
+      package: '@opencode/cli',
       installed: '2.0.23',
       latest: '2.0.23',
       path: '~/.opencode/bin/opencode',
-      provenance: 'Vendor installer symlinked in ~/.local/bin/opencode',
+      provenance: 'Vendor binary (~/.opencode/bin/opencode)',
       sudo: false,
       description: 'Terminal-native AI coding agent (v2) with multi-provider support.',
-      installCmd: 'curl -fsSL https://opencode.ai/install | bash',
-      updateCmd: 'opencode upgrade',
-      removeCmd: 'rm -rf ~/.opencode ~/.local/bin/opencode'
+      installCmd: 'curl -fsSL https://opencode.ai/v2/install | bash',
+      updateCmd: 'curl -fsSL https://opencode.ai/v2/install | bash -s -- --no-modify-path',
+      removeCmd: 'if [ -L ~/.local/bin/opencode ] && opencode_target=$(readlink -f ~/.opencode/bin/opencode) && [ "$(readlink -f ~/.local/bin/opencode)" = "$opencode_target" ]; then unlink ~/.local/bin/opencode; fi; rm -f -- ~/.opencode/bin/opencode ~/.opencode/bin/opencode2'
     },
     {
       id: 'pi',

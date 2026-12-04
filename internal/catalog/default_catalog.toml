@@ -143,13 +143,13 @@ name = "OpenCode v2"
 binary = "opencode"
 category = "harnesses"
 backend = "vendor"
-package = "sst/opencode"
+package = "@opencode/cli"
 sudo = false
 profiles = ["desktop", "server", "harnesses"]
 description = "Terminal-native AI coding agent (v2) with multi-provider support."
-install_cmd = "curl -fsSL https://opencode.ai/install | bash"
-update_cmd = "opencode upgrade"
-remove_cmd = "rm -rf ~/.opencode ~/.local/bin/opencode"
+install_cmd = "curl -fsSL https://opencode.ai/v2/install | bash"
+update_cmd = "curl -fsSL https://opencode.ai/v2/install | bash -s -- --no-modify-path"
+remove_cmd = '''if [ -L ~/.local/bin/opencode ] && opencode_target=$(readlink -f ~/.opencode/bin/opencode) && [ "$(readlink -f ~/.local/bin/opencode)" = "$opencode_target" ]; then unlink ~/.local/bin/opencode; fi; rm -f -- ~/.opencode/bin/opencode ~/.opencode/bin/opencode2'''
 version_args = ["--version"]
 version_regex = '([0-9]+\.[0-9]+\.[0-9]+)'
 

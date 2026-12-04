@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -14,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/juanrubio/outfitter/internal/catalog"
 	"github.com/juanrubio/outfitter/internal/domain"
 )
 
@@ -235,6 +237,76 @@ func TestOMPMiseOwnershipUsesExactBackend(t *testing.T) {
 	addMiseIndex(installed, "github:can1357/oh-my-pi", miseInstalled{Version: "19.4.2"})
 	if entry, ok := lookupMise(installed, tool); !ok || entry.Version != "19.4.2" {
 		t.Fatalf("GitHub inventory entry = %+v, found %t", entry, ok)
+	}
+}
+
+func TestOpenCodeVendorUpdateDoesNotRemoveItsInstallDestination(t *testing.T) {
+	t.Parallel()
+	cat, err := catalog.LoadDefault()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tool, _ := cat.ToolByID("opencode")
+	for _, entry := range []string{"direct", "symlink", "symlinked directory", "off PATH"} {
+		t.Run(entry, func(t *testing.T) {
+			t.Parallel()
+			home := t.TempDir()
+			native := filepath.Join(home, ".opencode", "bin", "opencode")
+			paths := make(map[string]string)
+			switch entry {
+			case "direct":
+				paths["opencode"] = native
+			case "symlink":
+				paths["opencode"] = filepath.Join(home, ".local", "bin", "opencode")
+				symlinkOrFatal(t, native, paths["opencode"])
+			case "symlinked directory":
+				actualDirectory := filepath.Join(home, "alternate")
+				symlinkOrFatal(t, actualDirectory, filepath.Join(home, ".opencode"))
+				native = filepath.Join(actualDirectory, "bin", "opencode")
+				paths["opencode"] = native
+			case "off PATH":
+				paths[native] = native
+			}
+			writeTestFile(t, native, "opencode", 0o755)
+			inspector := &Inspector{
+				HomeDir:  home,
+				LookPath: lookPathFromMap(paths),
+				Runner: &fakeRunner{respond: func(_ context.Context, _ string, _ ...string) ([]byte, error) {
+					return []byte("1.19.6"), nil
+				}},
+			}
+			states := inspector.InspectLocal(context.Background(), testCatalog(tool))
+			if state := states[tool.ID]; state.Provenance != domain.ProvenanceVendor || !state.IsInstalled() {
+				t.Fatalf("OpenCode state = %+v, want vendor install", state)
+			}
+			plan := domain.BuildActionPlan([]domain.Tool{tool}, states, map[string]domain.DesiredAction{tool.ID: domain.ActionUpdate}, true, "")
+			wantCommand := "curl -fsSL https://opencode.ai/v2/install | bash -s -- --no-modify-path"
+			if len(plan.Updates) != 1 || plan.Updates[0].Command != wantCommand ||
+				plan.Updates[0].Migrate || plan.Updates[0].StrayBinaryPath != "" {
+				t.Fatalf("update plan = %+v, want v2 installer without stray removal", plan)
+			}
+		})
+	}
+}
+
+func TestOpenCodeVendorFallbackIgnoresNonExecutableFile(t *testing.T) {
+	t.Parallel()
+	home := t.TempDir()
+	writeTestFile(t, filepath.Join(home, ".opencode", "bin", "opencode"), "opencode", 0o644)
+	tool := testTool("opencode", "opencode", domain.BackendVendor, "@opencode/cli")
+	inspector := &Inspector{
+		HomeDir: home,
+		Runner:  &fakeRunner{},
+		LookPath: func(name string) (string, error) {
+			if filepath.IsAbs(name) {
+				return exec.LookPath(name)
+			}
+			return "", os.ErrNotExist
+		},
+	}
+	state := inspector.InspectLocal(context.Background(), testCatalog(tool))[tool.ID]
+	if state.BinaryPath != "" || state.IsInstalled() {
+		t.Fatalf("OpenCode state = %+v, want no executable", state)
 	}
 }
 

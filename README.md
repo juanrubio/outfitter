@@ -18,6 +18,7 @@ It wraps [`mise`](https://mise.jdx.dev) (managing `aqua`, `ubi`, GitHub Releases
 If `mise` is not yet installed on a fresh Debian or Ubuntu machine, Outfitter automatically downloads the official `mise` release archive, verifies its SHA-256 digest against `SHASUMS256.txt`, and installs `~/.local/bin/mise` (`0755`) as Step 0 of your first plan. When `gh` (GitHub CLI) is installed and logged in, Outfitter also borrows `gh auth token` for upstream GitHub Release checks so version discovery never hits anonymous rate limits.
 
 Prefer building from source? With Go installed: `go build -o outfitter ./cmd/outfitter` (or `make build`).
+These commands produce a `dev` build. Install a tagged release binary to enable self-update checks.
 
 Outfitter also watches its own releases. When a newer version is available, the TUI shows an update line and `outfitter check` reports it separately from catalog tools. Press `O` in the TUI or run `outfitter self-update` to confirm and install it; mise-managed copies update through `mise`, while standalone binaries are downloaded, SHA-256-verified, and atomically replaced. Restart Outfitter afterward to run the new version.
 
