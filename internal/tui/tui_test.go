@@ -308,7 +308,7 @@ func TestAcceptanceNavigationAndPlanMutations(t *testing.T) {
 			t.Errorf("u did not queue update for %s: %q", id, m.actions[id])
 		}
 	}
-	if m.notice != "Queued 5 updates" {
+	if m.notice != "Queued 6 updates" {
 		t.Fatalf("u notice = %q", m.notice)
 	}
 	pressKey(m, 'u', "u")
@@ -358,7 +358,7 @@ func TestFilterCycling(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.filter != filterAll || !strings.Contains(m.View().Content, "[ All (50) ]") {
+	if m.filter != filterAll || !strings.Contains(m.View().Content, "[ All (52) ]") {
 		t.Fatalf("initial filter = %q", m.filter)
 	}
 
@@ -366,7 +366,7 @@ func TestFilterCycling(t *testing.T) {
 	if m.filter != filterOutdated {
 		t.Fatalf("filter = %q, want outdated", m.filter)
 	}
-	if !strings.Contains(m.View().Content, "[ Outdated (5) ]") {
+	if !strings.Contains(m.View().Content, "[ Outdated (6) ]") {
 		t.Fatal("outdated filter badge missing")
 	}
 	for _, id := range m.visibleToolIDs() {
@@ -385,7 +385,7 @@ func TestFilterCycling(t *testing.T) {
 	}
 
 	pressKey(m, 'f', "f")
-	if m.filter != filterInstalled || !strings.Contains(m.View().Content, "[ Installed (39) ]") {
+	if m.filter != filterInstalled || !strings.Contains(m.View().Content, "[ Installed (41) ]") {
 		t.Fatalf("filter = %q", m.filter)
 	}
 	pressKey(m, 'f', "f")

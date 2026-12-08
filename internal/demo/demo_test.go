@@ -18,11 +18,11 @@ func TestLoadSnapshot(t *testing.T) {
 	if snapshot.Catalog == nil {
 		t.Fatal("catalog is nil")
 	}
-	if len(snapshot.Catalog.Tools) != 50 {
-		t.Fatalf("catalog tools = %d, want 50", len(snapshot.Catalog.Tools))
+	if len(snapshot.Catalog.Tools) != 52 {
+		t.Fatalf("catalog tools = %d, want 52", len(snapshot.Catalog.Tools))
 	}
-	if len(snapshot.States) != 50 {
-		t.Fatalf("states = %d, want 50", len(snapshot.States))
+	if len(snapshot.States) != 52 {
+		t.Fatalf("states = %d, want 52", len(snapshot.States))
 	}
 	if !snapshot.MiseInstalled {
 		t.Fatal("demo mise should be installed")
@@ -51,11 +51,11 @@ func TestSnapshotCounts(t *testing.T) {
 			outdated = append(outdated, id)
 		}
 	}
-	if installed != 39 {
-		t.Fatalf("installed = %d, want 39", installed)
+	if installed != 41 {
+		t.Fatalf("installed = %d, want 41", installed)
 	}
 	wantOutdated := map[string]bool{
-		"codex": true, "muse": true, "trailmark": true, "lazygit": true, "browser-use": true,
+		"codex": true, "muse": true, "trailmark": true, "lazygit": true, "browser-use": true, "node": true,
 	}
 	if len(outdated) != len(wantOutdated) {
 		t.Fatalf("outdated = %v, want %v", outdated, wantOutdated)

@@ -119,6 +119,27 @@ func validateStandaloneCatalog(cat *Catalog) error {
 	if len(activeIDs) == 0 {
 		return errors.New("catalog has no active tools: add at least one [[tools]] entry")
 	}
+	return validateRuntimes(cat)
+}
+
+// validateRuntimes keeps runtimes out of profiles and reserves the runtime
+// flag for the built-in runtime IDs.
+func validateRuntimes(cat *Catalog) error {
+	for _, tool := range cat.Tools {
+		if tool.Runtime && !domain.IsRuntimeID(tool.ID) {
+			return fmt.Errorf("tool %q: runtime is reserved for the built-in runtimes node and uv", tool.ID)
+		}
+		if domain.IsRuntimeID(tool.ID) && len(tool.Profiles) > 0 {
+			return fmt.Errorf("tool %q: runtime tools cannot belong to profiles", tool.ID)
+		}
+	}
+	for _, profile := range cat.Profiles {
+		for _, id := range profile.Tools {
+			if domain.IsRuntimeID(id) {
+				return fmt.Errorf("profile %q: runtime tool %q cannot be a profile member", profile.ID, id)
+			}
+		}
+	}
 	return nil
 }
 

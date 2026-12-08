@@ -146,11 +146,14 @@ func (i *Inspector) InspectLocal(ctx context.Context, cat *catalog.Catalog) map[
 		installedByMise = i.readMiseInventory(ctx, misePath, false)
 	}
 
+	var global map[string]miseInstalled
 	for _, tool := range cat.Tools {
 		if miseFound && tool.RequiresGlobalMiseOwnership() {
-			global := i.readMiseInventory(ctx, misePath, true)
+			if global == nil {
+				global = i.readMiseInventory(ctx, misePath, true)
+			}
 			state := i.inspectTool(ctx, tool, global)
-			if state.Provenance == domain.ProvenanceNone && (hasOhMyPiRequest(global) || hasOhMyPiRequest(installedByMise)) {
+			if tool.IsOhMyPi() && state.Provenance == domain.ProvenanceNone && (hasOhMyPiRequest(global) || hasOhMyPiRequest(installedByMise)) {
 				state.Provenance = domain.ProvenanceUnverified
 				state.ProvenanceDetail = "Existing mise request; use mise to manage the configured installation"
 			}
@@ -208,6 +211,20 @@ func (i *Inspector) inspectTool(
 		if state.BinaryPath == "" {
 			state.BinaryPath = entry.InstallPath
 		}
+		if tool.Runtime {
+			state.RequestedVersion = entry.Requested
+		}
+	}
+	// A runtime found only through a mise shim or install, with no global
+	// request, resolves against the current directory's mise config. It is
+	// not the runtime Outfitter manages, so report it as not installed
+	// instead of running the shim.
+	resolvedPath := i.resolveSymlink(state.BinaryPath)
+	if tool.Runtime && !miseManaged && state.BinaryPath != "" &&
+		isMisePath(state.BinaryPath, resolvedPath) {
+		state.BinaryPath = ""
+		state.ProvenanceDetail = "Not in the global mise config"
+		return state
 	}
 
 	if state.BinaryPath == "" && !miseManaged {
@@ -229,7 +246,6 @@ func (i *Inspector) inspectTool(
 		}
 	}
 
-	resolvedPath := i.resolveSymlink(state.BinaryPath)
 	provenance, detail := i.classify(tool, state.BinaryPath, resolvedPath, miseManaged, museInstall)
 	state.Provenance = provenance
 	state.ProvenanceDetail = detail
@@ -306,13 +322,13 @@ func (i *Inspector) classify(
 
 	// An omp launcher can be a shim or point into a package-manager tree.
 	// Only the matching mise inventory entry proves this backend owns it.
-	if tool.RequiresGlobalMiseOwnership() {
+	if tool.IsOhMyPi() {
 		return domain.ProvenanceUnverified, "No matching mise installation (github:can1357/oh-my-pi)"
 	}
 
 	normalized := filepath.ToSlash(resolvedPath)
 	switch {
-	case strings.Contains(normalized, "mise/installs/") || strings.Contains(normalized, "mise/shims/"):
+	case isMisePath(resolvedPath):
 		return domain.ProvenanceMise, miseDetail
 	case strings.Contains(normalized, "uv/tools/") || strings.Contains(normalized, "/.local/share/uv/tools"):
 		return domain.ProvenanceUV, fmt.Sprintf("Installed by uv (%s)", displayPath(i.HomeDir, resolvedPath))
@@ -441,15 +457,17 @@ func (i *Inspector) resolveSymlink(path string) string {
 }
 
 type miseEntry struct {
-	Name        string `json:"name"`
-	Version     string `json:"version"`
-	InstallPath string `json:"install_path"`
-	Installed   *bool  `json:"installed"`
-	Active      *bool  `json:"active"`
+	Name             string `json:"name"`
+	Version          string `json:"version"`
+	RequestedVersion string `json:"requested_version"`
+	InstallPath      string `json:"install_path"`
+	Installed        *bool  `json:"installed"`
+	Active           *bool  `json:"active"`
 }
 
 type miseInstalled struct {
 	Version     string
+	Requested   string
 	InstallPath string
 	Active      bool
 	Missing     bool
@@ -491,6 +509,16 @@ func (i *Inspector) readMiseInventory(ctx context.Context, misePath string, glob
 	return index
 }
 
+func isMisePath(paths ...string) bool {
+	for _, path := range paths {
+		normalized := filepath.ToSlash(path)
+		if strings.Contains(normalized, "mise/installs/") || strings.Contains(normalized, "mise/shims/") {
+			return true
+		}
+	}
+	return false
+}
+
 func addMiseEntries(index map[string]miseInstalled, groupKey string, entries []miseEntry) {
 	for _, entry := range entries {
 		missing := entry.Installed != nil && !*entry.Installed
@@ -500,6 +528,7 @@ func addMiseEntries(index map[string]miseInstalled, groupKey string, entries []m
 		}
 		installed := miseInstalled{
 			Version:     version,
+			Requested:   entry.RequestedVersion,
 			InstallPath: entry.InstallPath,
 			Active:      entry.Active != nil && *entry.Active,
 			Missing:     missing,
@@ -528,7 +557,7 @@ func addMiseIndex(index map[string]miseInstalled, key string, installed miseInst
 }
 
 func lookupMise(index map[string]miseInstalled, tool domain.Tool) (miseInstalled, bool) {
-	if tool.RequiresGlobalMiseOwnership() {
+	if tool.IsOhMyPi() {
 		installed, ok := index["github:can1357/oh-my-pi"]
 		return installed, ok && !installed.Missing
 	}
@@ -679,6 +708,19 @@ func (i *Inspector) applyUpstream(
 	miseFound bool,
 	token string,
 ) domain.ToolState {
+	if tool.Runtime {
+		if state.IsInstalled() && state.Provenance != domain.ProvenanceMise {
+			// An nvm or apt runtime cannot be updated by Outfitter, so it is
+			// never compared against mise's latest version.
+			state.LatestVersion = ""
+			state.CheckStatus = domain.StatusReady
+			state.LastError = ""
+			return state
+		}
+		if state.RequestedVersion != "" {
+			tool.VersionRequest = state.RequestedVersion
+		}
+	}
 	latest, err := i.latestVersion(ctx, tool, misePath, miseFound, token)
 	switch {
 	case err == nil && latest != "":
@@ -716,6 +758,9 @@ func (i *Inspector) latestVersion(
 	var miseErr error
 	if miseFound {
 		if spec := miseSpec(tool); spec != "" {
+			if tool.VersionRequest != "" {
+				spec += "@" + tool.VersionRequest
+			}
 			out, err := i.Runner.Run(ctx, misePath, "latest", spec)
 			if err != nil {
 				miseErr = err

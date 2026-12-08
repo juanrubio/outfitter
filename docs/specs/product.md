@@ -176,6 +176,8 @@ name = "Workstation"   # optional
 2. If `~/.config/outfitter/catalog.toml` exists, Outfitter merges it by tool `id`:
    - Matching `id`: overrides any specified fields (e.g., pinning a `version`, changing `backend` from `mise:ubi` to `source`, or adding it to a profile). Setting `disabled = true` hides a built-in tool.
    - New `id`: appends the user's custom tool to the specified `category` (inferred when undeclared, `utilities` by default).
+**Runtimes.** `node` and `uv` are built-in catalog tools in the `runtimes` category (number 5) marked `runtime = true`, with `backend = "mise:github"`, bare packages `node`/`uv`, and a `version_request` (`lts` for Node, `latest` for uv). `version_request` selects the mise request used by install commands and by the upstream lookup (`mise latest node@lts`), so a Node LTS pin is never compared against a newer non-LTS major. Runtimes are managed only through the global mise request: a Node from nvm, apt, or another manager is reported as unmanaged and its update and removal are blocked. Runtimes never belong to profiles, `runtime = true` is reserved for the IDs `node` and `uv` (catalogs that set it elsewhere, or list a runtime in a profile, fail validation), and removing a runtime is blocked while any installed `mise:npm` tool (node) or `uv` tool (uv) depends on it. Replacement catalogs without `node`/`uv` still get the `node@lts`/`uv@latest` prerequisites installed before dependent tools.
+
 3. Deleting an entry from an extend catalog only removes the override; the built-in value returns. `disabled = true` is how a built-in tool is hidden in extend mode.
 
 **Replace mode** makes the user file the entire catalog:
@@ -246,7 +248,7 @@ While `outfitter` with no arguments opens the interactive TUI, the CLI provides 
 outfitter                                  # Open the interactive TUI
 outfitter status [--json]                  # List all catalog tools, installed versions, and available updates
 outfitter check [--json]                   # Check upstream registries for available updates
-outfitter doctor [--fix] [--shims] [--dry-run] [--yes] [--json]  # Diagnose/fix mise shell integration (bash/zsh)
+outfitter doctor [--fix] [--shims] [--dry-run] [--yes] [--json]  # Diagnose/fix mise shell integration (bash/zsh); reports outdated runtimes (node, uv) from cached state
 outfitter profile list                     # List built-in and custom profiles
 outfitter profile apply <name> [--dry-run] [--yes]  # Install all tools in a profile (e.g., server, desktop)
 outfitter install <tool-id>... [--dry-run] [--yes] [--remove-strays]  # Install specific tools

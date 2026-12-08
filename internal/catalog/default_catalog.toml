@@ -27,6 +27,11 @@ id = "utilities"
 num = 4
 title = "AGENT & CLI UTILITIES"
 
+[[categories]]
+id = "runtimes"
+num = 5
+title = "RUNTIMES"
+
 [[profiles]]
 id = "desktop"
 name = "Full Desktop"
@@ -882,3 +887,37 @@ update_cmd = "mise x uv -- uv tool upgrade visidata"
 remove_cmd = "mise x uv -- uv tool uninstall visidata"
 version_args = ["--version"]
 version_regex = 'saul\.pw/VisiData v?([0-9]+\.[0-9]+(?:\.[0-9]+)?)|v?([0-9]+\.[0-9]+(?:\.[0-9]+)?)'
+
+# Category 5: Runtimes. Installed by Outfitter as prerequisites for npm- and
+# uv-backed tools; never part of a profile.
+[[tools]]
+id = "node"
+name = "Node.js"
+binary = "node"
+category = "runtimes"
+backend = "mise:github"
+package = "node"
+runtime = true
+version_request = "lts"
+description = "Node.js LTS runtime (global mise request); required by npm-backed tools."
+install_cmd = "mise use --global node@lts"
+update_cmd = "mise upgrade --global node"
+remove_cmd = "mise unuse --global node"
+version_args = ["--version"]
+version_regex = 'v?([0-9]+\.[0-9]+\.[0-9]+)'
+
+[[tools]]
+id = "uv"
+name = "uv"
+binary = "uv"
+category = "runtimes"
+backend = "mise:github"
+package = "uv"
+runtime = true
+version_request = "latest"
+description = "uv Python package manager (global mise request); required by uv-backed tools."
+install_cmd = "mise use --global uv@latest"
+update_cmd = "mise upgrade --global uv"
+remove_cmd = "mise unuse --global uv"
+version_args = ["--version"]
+version_regex = 'uv v?([0-9]+\.[0-9]+\.[0-9]+)'

@@ -337,6 +337,9 @@ type userTool struct {
 	VersionArgs  *[]string `json:"version_args"`
 	VersionRegex *string   `json:"version_regex"`
 	Disabled     *bool     `json:"disabled"`
+	Runtime      *bool     `json:"runtime"`
+
+	VersionRequest *string `json:"version_request"`
 }
 
 type userProfile struct {
@@ -596,6 +599,12 @@ func applyOptionalFields(tool *domain.Tool, raw userTool) {
 	if raw.Disabled != nil {
 		tool.Disabled = *raw.Disabled
 	}
+	if raw.Runtime != nil {
+		tool.Runtime = *raw.Runtime
+	}
+	if raw.VersionRequest != nil && strings.TrimSpace(*raw.VersionRequest) != "" {
+		tool.VersionRequest = strings.TrimSpace(*raw.VersionRequest)
+	}
 }
 
 func finalizeToolCommands(tool *domain.Tool, raw userTool, recompute, isNew bool) {
@@ -846,7 +855,7 @@ func validateCatalog(cat *Catalog) error {
 			return fmt.Errorf("tool %q: invalid backend %q", tool.ID, tool.Backend)
 		}
 	}
-	return nil
+	return validateRuntimes(cat)
 }
 
 func decodeMap[T any](raw map[string]any) (T, error) {

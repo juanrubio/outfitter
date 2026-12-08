@@ -113,7 +113,7 @@ Every tool has an **Installed State** on disk and a **Desired State** in the TUI
 | `[-]` | `error` (Rose) | Installed; queued for uninstall in Pending Plan | Restores back to `[✓]` |
 
 - Pressing `u` (**Queue all updates**) turns every `[!]` outdated tool into `[↑]` in one keystroke (or Pressing `U` queues an immediate update for only the currently focused tool).
-- Pressing `g` (**Toggle group**) toggles selection for all tools in the focused category (`1`–`4` also jump directly to categories 1–4; `Tab` collapses the current category and pressing it again reopens the last collapsed one).
+- Pressing `g` (**Toggle group**) toggles selection for all tools in the focused category (`1`–`5` also jump directly to categories 1–5, where 5 is Runtimes; `Tab` collapses the current category and pressing it again reopens the last collapsed one).
 - Pressing `x` (**Reset plan**) discards all queued `[+]`, `[↑]`, `[-]` changes and restores the view to current disk state.
 
 ### 4.2 Profile Selector Modal (`p`)
@@ -155,6 +155,8 @@ While applying the plan:
 - When the run has finished, each succeeded tool's queued action is cleared from the Pending Plan (failed tools stay queued for a retry). Pressing `Esc`/`q` to return to the catalog after at least one success also re-inspects installed and upstream state, so the main screen shows the post-update catalog instead of the pre-update snapshot. Leaving while the run is still in progress changes neither the plan nor the catalog state at that moment; if the background run later finishes with successes, the catalog is re-inspected then.
 
 ### 4.5 Outfitter Self-Update Modal (`O`)
+
+**Runtime warning.** While a mise-owned runtime (Node.js, uv) is behind its upstream version, the catalog view shows a persistent warning line below the header: `⬆ Node.js 24.22.0 → 24.23.0 · uv 0.13.7 → 0.13.13 available · [u] queue updates`. `u` queues every outdated tool, including runtimes, and the update goes through the normal Plan & Apply review (`mise upgrade --global <runtime>`). The line is hidden in the help, plan, and inspector views, and runtimes that mise does not own (for example an nvm Node) are not listed because Outfitter cannot update them.
 
 Pressing `O` while an update is available opens the **Update Outfitter?** confirmation modal. It follows the Quit modal pattern: **Cancel** is selected by default, arrows/`Tab` switch between Cancel and Update, `Enter` confirms the selected button, `y` updates immediately, and `Esc`/`n` cancels. The modal shows `<current> → <latest>`, the provenance-specific update method, and warns that restarting discards the session (including any unapplied plan). For development builds and read-only/manual installs, `O` shows an explanatory notice instead of starting an update. A confirmed update runs asynchronously, then reports success or failure in the notice line; success clears the persistent warning and tells the user to restart Outfitter.
 

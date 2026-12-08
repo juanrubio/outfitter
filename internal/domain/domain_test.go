@@ -2,6 +2,7 @@ package domain_test
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/juanrubio/outfitter/internal/domain"
@@ -814,5 +815,128 @@ func TestPlanStepOrderingIsStableWithinBackend(t *testing.T) {
 	want := []string{"a", "b", "c"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("install order = %v, want %v", got, want)
+	}
+}
+
+func TestToolRequest(t *testing.T) {
+	tests := []struct {
+		name string
+		tool domain.Tool
+		want string
+	}{
+		{"empty defaults to latest", domain.Tool{}, "latest"},
+		{"lts is kept", domain.Tool{VersionRequest: "lts"}, "lts"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := test.tool.Request(); got != test.want {
+				t.Fatalf("Request() = %q, want %q", got, test.want)
+			}
+		})
+	}
+}
+
+func TestIsRuntimeID(t *testing.T) {
+	for id, want := range map[string]bool{"node": true, "uv": true, "mytool": false, "": false} {
+		if got := domain.IsRuntimeID(id); got != want {
+			t.Errorf("IsRuntimeID(%q) = %v, want %v", id, got, want)
+		}
+	}
+}
+
+func runtimeTestTools() []domain.Tool {
+	return []domain.Tool{
+		{ID: "node", Name: "Node.js", Binary: "node", Backend: domain.BackendMiseGitHub, Package: "node", Runtime: true, VersionRequest: "lts"},
+		{ID: "uv", Name: "uv", Binary: "uv", Backend: domain.BackendMiseGitHub, Package: "uv", Runtime: true},
+		{ID: "codex", Name: "Codex", Binary: "codex", Backend: domain.BackendMiseNPM, Package: "@openai/codex"},
+		{ID: "pi", Name: "Pi", Binary: "pi", Backend: domain.BackendMiseNPM, Package: "@mariozechner/pi"},
+		{ID: "visidata", Name: "VisiData", Binary: "vd", Backend: domain.BackendUV, Package: "visidata"},
+	}
+}
+
+func TestRuntimeDependents(t *testing.T) {
+	tools := runtimeTestTools()
+	tests := []struct {
+		name    string
+		runtime string
+		states  map[string]domain.ToolState
+		want    []string
+	}{
+		{
+			name:    "node needed by installed npm tool",
+			runtime: "node",
+			states:  map[string]domain.ToolState{"codex": {InstalledVersion: "0.1.0"}},
+			want:    []string{"codex"},
+		},
+		{
+			name:    "uv needed by installed uv tool",
+			runtime: "uv",
+			states:  map[string]domain.ToolState{"visidata": {InstalledVersion: "3.0"}},
+			want:    []string{"visidata"},
+		},
+		{
+			name:    "nothing installed",
+			runtime: "node",
+			states:  map[string]domain.ToolState{"codex": {LatestVersion: "0.2.0"}},
+			want:    nil,
+		},
+		{
+			name:    "uv tool does not need node",
+			runtime: "node",
+			states:  map[string]domain.ToolState{"visidata": {InstalledVersion: "3.0"}},
+			want:    nil,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			var runtime domain.Tool
+			for _, tool := range tools {
+				if tool.ID == test.runtime {
+					runtime = tool
+				}
+			}
+			got := domain.RuntimeDependents(runtime, tools, test.states)
+			if !reflect.DeepEqual(got, test.want) {
+				t.Fatalf("RuntimeDependents = %v, want %v", got, test.want)
+			}
+		})
+	}
+}
+
+func TestBuildActionPlanBlocksRuntimeRemoval(t *testing.T) {
+	tools := runtimeTestTools()
+	states := map[string]domain.ToolState{
+		"node":  {InstalledVersion: "24.22.0", Provenance: domain.ProvenanceMise},
+		"codex": {InstalledVersion: "0.1.0", Provenance: domain.ProvenanceMise},
+	}
+	plan := domain.BuildActionPlan(tools, states, map[string]domain.DesiredAction{"node": domain.ActionRemove}, true, "2026.10.1")
+	steps := plan.Steps()
+	if len(steps) != 1 || !strings.Contains(steps[0].Blocked, "codex") {
+		t.Fatalf("steps = %+v, want one step blocked by codex", steps)
+	}
+
+	delete(states, "codex")
+	plan = domain.BuildActionPlan(tools, states, map[string]domain.DesiredAction{"node": domain.ActionRemove}, true, "2026.10.1")
+	if steps := plan.Steps(); len(steps) != 1 || steps[0].Blocked != "" {
+		t.Fatalf("steps = %+v, want an unblocked removal without dependents", steps)
+	}
+}
+
+func TestBuildActionPlanBlocksExternalRuntimeUpdate(t *testing.T) {
+	tools := runtimeTestTools()
+	states := map[string]domain.ToolState{
+		"node": {InstalledVersion: "20.1.0", LatestVersion: "24.23.0", Provenance: domain.ProvenanceExternal, BinaryPath: "/home/u/.nvm/versions/node/v20/bin/node"},
+	}
+	for _, action := range []domain.DesiredAction{domain.ActionUpdate, domain.ActionRemove} {
+		plan := domain.BuildActionPlan(tools, states, map[string]domain.DesiredAction{"node": action}, true, "2026.10.1")
+		if steps := plan.Steps(); len(steps) != 1 || steps[0].Blocked == "" || steps[0].RemovePath != "" {
+			t.Fatalf("%s steps = %+v, want one blocked step with no direct removal", action, steps)
+		}
+	}
+
+	mise := map[string]domain.ToolState{"node": {InstalledVersion: "24.22.0", LatestVersion: "24.23.0", Provenance: domain.ProvenanceMise}}
+	plan := domain.BuildActionPlan(tools, mise, map[string]domain.DesiredAction{"node": domain.ActionUpdate}, true, "2026.10.1")
+	if steps := plan.Steps(); len(steps) != 1 || steps[0].Blocked != "" || steps[0].Migrate {
+		t.Fatalf("mise-owned update steps = %+v, want an unblocked in-place update", steps)
 	}
 }

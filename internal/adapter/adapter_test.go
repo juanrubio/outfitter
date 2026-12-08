@@ -685,3 +685,53 @@ func TestCodexBarRejectsUnsafeArchivePaths(t *testing.T) {
 		t.Fatalf("error = %v, want unsafe path", err)
 	}
 }
+
+func TestRuntimeInstallKeepsVersionRequest(t *testing.T) {
+	node := domain.Tool{
+		ID: "node", Binary: "node", Backend: domain.BackendMiseGitHub, Package: "node",
+		Runtime: true, VersionRequest: "lts",
+	}
+	uv := domain.Tool{
+		ID: "uv", Binary: "uv", Backend: domain.BackendMiseGitHub, Package: "uv",
+		Runtime: true, VersionRequest: "latest",
+	}
+	tests := []struct {
+		name string
+		tool domain.Tool
+		step domain.PlanStep
+		want string
+	}{
+		{"node install", node, domain.PlanStep{Tool: node, Action: domain.ActionInstall}, "mise use --global node@lts"},
+		{"node migrate", node, domain.PlanStep{Tool: node, Action: domain.ActionUpdate, Migrate: true}, "mise use --global node@lts"},
+		{"node update", node, domain.PlanStep{Tool: node, Action: domain.ActionUpdate}, "mise upgrade --global node"},
+		{"uv install", uv, domain.PlanStep{Tool: uv, Action: domain.ActionInstall}, "mise use --global uv@latest"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			a, _ := testAdapter(t)
+			specs, err := a.Commands(test.step)
+			if err != nil {
+				t.Fatal(err)
+			}
+			assertDisplays(t, specs, test.want)
+		})
+	}
+	if got := domain.DefaultInstallCommand(node); got != "mise use --global node@lts" {
+		t.Fatalf("DefaultInstallCommand(node) = %q", got)
+	}
+}
+
+func TestPrerequisitesWithoutRuntimeEntries(t *testing.T) {
+	// A replacement catalog may omit node and uv; the adapter still ensures
+	// them before a dependent tool is installed.
+	a, _ := testAdapter(t)
+	visidata := domain.Tool{ID: "visidata", Binary: "vd", Backend: domain.BackendUV, Package: "visidata"}
+	specs, err := a.Commands(planStep(visidata, domain.ActionInstall))
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertDisplays(t, specs,
+		"mise use --global uv@latest",
+		"mise x uv -- uv tool install visidata",
+	)
+}

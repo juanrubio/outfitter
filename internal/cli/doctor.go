@@ -1,10 +1,12 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"path/filepath"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -27,6 +29,19 @@ type doctorReport struct {
 	Integration   engine.ShellIntegration `json:"integration"`
 	SuggestedLine string                  `json:"suggested_line,omitempty"`
 	Changed       bool                    `json:"changed,omitempty"`
+	Runtimes      []runtimeStatus         `json:"runtimes"`
+}
+
+// runtimeStatus reports one installed runtime (node, uv) for doctor.
+// Outdated is only true for runtimes mise owns; Outfitter cannot update an
+// nvm or apt Node.
+type runtimeStatus struct {
+	ID               string `json:"id"`
+	Name             string `json:"name"`
+	InstalledVersion string `json:"installed_version"`
+	LatestVersion    string `json:"latest_version"`
+	Outdated         bool   `json:"outdated"`
+	Managed          bool   `json:"managed"`
 }
 
 func newDoctorCmd(opts *options) *cobra.Command {
@@ -50,12 +65,15 @@ func newDoctorCmd(opts *options) *cobra.Command {
 
 func runDoctor(cmd *cobra.Command, opts *options, doctor doctorOptions) error {
 	out := cmd.OutOrStdout()
+	runtimes := opts.collectRuntimes(cmd.Context())
 	if opts.demo {
 		if doctor.JSONOut {
-			return writeJSON(out, doctorReport{})
+			return writeJSON(out, doctorReport{Runtimes: runtimes})
 		}
-		_, err := fmt.Fprintln(out, "Demo mode: shell integration checks are disabled.")
-		return err
+		if _, err := fmt.Fprintln(out, "Demo mode: shell integration checks are disabled."); err != nil {
+			return err
+		}
+		return printDoctorRuntimes(out, runtimes)
 	}
 
 	setup := opts.deps.ShellSetup()
@@ -66,10 +84,14 @@ func runDoctor(cmd *cobra.Command, opts *options, doctor doctorOptions) error {
 		MisePath:      misePath,
 		Integration:   integration,
 		SuggestedLine: setup.IntegrationLine(integration.Shell, misePath, doctor.Shims),
+		Runtimes:      runtimes,
 	}
 
 	if !doctor.JSONOut {
 		if err := printDoctorDiagnosis(out, report); err != nil {
+			return err
+		}
+		if err := printDoctorRuntimes(out, runtimes); err != nil {
 			return err
 		}
 	}
@@ -173,6 +195,80 @@ func printDoctorDiagnosis(out io.Writer, report doctorReport) error {
 		}
 	}
 	return nil
+}
+
+// collectRuntimes inspects only the catalog's runtime tools and reads their
+// latest versions from the cache, so doctor never touches the network. A
+// catalog that fails to load yields no runtimes rather than failing doctor.
+func (opts *options) collectRuntimes(ctx context.Context) (statuses []runtimeStatus) {
+	statuses = []runtimeStatus{}
+	cat, err := opts.loadCatalog()
+	if err != nil {
+		return statuses
+	}
+	var runtimes []domain.Tool
+	for _, tool := range cat.Tools {
+		if tool.Runtime {
+			runtimes = append(runtimes, tool)
+		}
+	}
+	if len(runtimes) == 0 {
+		return statuses
+	}
+	scoped := *cat
+	scoped.Tools = runtimes
+	states, err := opts.localStates(ctx, &scoped)
+	if err != nil {
+		return statuses
+	}
+	states = opts.mergeCachedUpstream(states)
+	for _, tool := range runtimes {
+		state := states[tool.ID]
+		if !state.IsInstalled() {
+			continue
+		}
+		statuses = append(statuses, runtimeStatus{
+			ID:               tool.ID,
+			Name:             tool.Name,
+			InstalledVersion: state.InstalledVersion,
+			LatestVersion:    state.LatestVersion,
+			Outdated:         state.IsMiseOutdated(),
+			Managed:          state.Provenance == domain.ProvenanceMise,
+		})
+	}
+	return statuses
+}
+
+func printDoctorRuntimes(out io.Writer, runtimes []runtimeStatus) error {
+	if len(runtimes) == 0 {
+		return nil
+	}
+	if _, err := fmt.Fprintln(out, "Runtimes:"); err != nil {
+		return err
+	}
+	var fix []string
+	for _, runtime := range runtimes {
+		var line string
+		switch {
+		case !runtime.Managed:
+			line = fmt.Sprintf("%s (not managed by mise)", runtime.InstalledVersion)
+		case runtime.Outdated:
+			line = fmt.Sprintf("%s → %s (outdated)", runtime.InstalledVersion, runtime.LatestVersion)
+			fix = append(fix, runtime.ID)
+		case runtime.LatestVersion == "":
+			line = fmt.Sprintf("%s (latest unknown — run `outfitter check`)", runtime.InstalledVersion)
+		default:
+			line = fmt.Sprintf("%s (current)", runtime.InstalledVersion)
+		}
+		if _, err := fmt.Fprintf(out, "  %s  %s\n", runtime.Name, line); err != nil {
+			return err
+		}
+	}
+	if len(fix) == 0 {
+		return nil
+	}
+	_, err := fmt.Fprintf(out, "Fix: outfitter update %s\n", strings.Join(fix, " "))
+	return err
 }
 
 func printDoctorBlock(out io.Writer, setup *engine.ShellSetup, integration engine.ShellIntegration, misePath string, shims, dryRun bool) error {

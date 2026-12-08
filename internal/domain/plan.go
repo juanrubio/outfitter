@@ -249,7 +249,7 @@ func DefaultInstallCommand(t Tool) string {
 		if spec == "" {
 			return ""
 		}
-		return "mise use --global " + spec + "@latest"
+		return "mise use --global " + spec + "@" + t.Request()
 	case BackendUV:
 		if t.Package == "" {
 			return ""
@@ -377,6 +377,23 @@ func sourceBuildCommand(t Tool) string {
 	return fmt.Sprintf("go build -o %s/%s .", DefaultInstallDir, t.Binary)
 }
 
+// RuntimeDependents returns the IDs of installed tools that need the given
+// runtime: node for mise:npm tools, uv for uv tools. Queued installs do not
+// count; only tools already installed depend on the runtime.
+func RuntimeDependents(runtime Tool, tools []Tool, states map[string]ToolState) []string {
+	backend, ok := runtimeBackends[runtime.ID]
+	if !ok {
+		return nil
+	}
+	var dependents []string
+	for _, tool := range tools {
+		if tool.Backend == backend && states[tool.ID].IsInstalled() {
+			dependents = append(dependents, tool.ID)
+		}
+	}
+	return dependents
+}
+
 // BuildActionPlan orders queued actions into bootstrap, installation, update,
 // and removal phases. System packages are placed before user-space installers
 // within each phase so a single sudo verification covers all apt work.
@@ -402,6 +419,15 @@ func BuildActionPlan(
 			Tool:   tool,
 			Action: action,
 			Sudo:   tool.Sudo || tool.Backend == BackendAPT,
+		}
+
+		if action == ActionRemove && tool.Runtime {
+			if dependents := RuntimeDependents(tool, tools, states); len(dependents) > 0 {
+				step.FromVersion = state.InstalledVersion
+				step.Blocked = "needed by installed tools: " + strings.Join(dependents, ", ")
+				removals = append(removals, step)
+				continue
+			}
 		}
 
 		if state.Provenance == ProvenanceUnverified ||

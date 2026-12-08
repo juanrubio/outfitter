@@ -247,6 +247,12 @@ func (m *Model) headerLines(barTitle string) []string {
 			[]span{{text: truncateDisplay(warning, m.width), token: "low", bold: true}},
 			nil, m.width))
 	}
+	// The runtime warning points at [u], which only works in the catalog.
+	if warning := m.runtimeWarning(); warning != "" && barTitle == "" {
+		lines = append(lines, m.composeLine(
+			[]span{{text: truncateDisplay(warning, m.width), token: "low", bold: true}},
+			nil, m.width))
+	}
 	if m.refreshing {
 		lines = append(lines, m.refreshLine())
 	}

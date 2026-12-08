@@ -66,13 +66,13 @@ func (a *Adapter) miseCommands(step domain.PlanStep) ([]CommandSpec, error) {
 
 	switch step.Action {
 	case domain.ActionInstall:
-		specs = append(specs, miseSpecCommand(mise, "use", "--global", spec+"@latest"))
+		specs = append(specs, miseSpecCommand(mise, "use", "--global", spec+"@"+step.Tool.Request()))
 	case domain.ActionUpdate:
 		// A migrating update adopts a binary mise does not own yet;
 		// "mise upgrade" on a tool absent from the mise config reports
 		// "All tools are up to date" and changes nothing.
 		if step.Migrate {
-			specs = append(specs, miseSpecCommand(mise, "use", "--global", spec+"@latest"))
+			specs = append(specs, miseSpecCommand(mise, "use", "--global", spec+"@"+step.Tool.Request()))
 		} else if step.Tool.RequiresGlobalMiseOwnership() {
 			specs = append(specs, miseSpecCommand(mise, "upgrade", "--global", spec))
 		} else {

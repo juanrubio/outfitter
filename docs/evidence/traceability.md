@@ -82,3 +82,15 @@ provide verification evidence across Phases 0–6.
   [Phase 2](reviews/phase-2.md), [Phase 3](reviews/phase-3.md),
   [Phase 4](reviews/phase-4.md), [Phase 5](reviews/phase-5.md),
   [Phase 6](reviews/phase-6.md).
+
+## Runtime Staleness
+
+| Requirement | Implementation | Verification |
+| :--- | :--- | :--- |
+| Node and uv are runtime catalog tools in category 5, outside profiles, with `version_request` | [`internal/catalog/default_catalog.toml`](../../internal/catalog/default_catalog.toml), [`internal/catalog/validate.go`](../../internal/catalog/validate.go), [`internal/domain/domain.go`](../../internal/domain/domain.go) | `TestDefaultCatalogHasRuntimes`, `TestUserCatalogRejectsRuntimeMisuse`, `TestToolRequest`, `TestIsRuntimeID` |
+| Runtimes are owned via the global mise request; nvm/apt Node is unmanaged and blocked | [`internal/domain/domain.go`](../../internal/domain/domain.go), [`internal/engine/inspector.go`](../../internal/engine/inspector.go), [`internal/domain/plan.go`](../../internal/domain/plan.go) | `TestInspectLocalReadsGlobalInventoryForRuntimes`, `TestInspectLocalExternalRuntimeIsUnmanaged`, `TestBuildActionPlanBlocksExternalRuntimeUpdate` |
+| Removal of a runtime is blocked while installed tools depend on it | [`internal/domain/plan.go`](../../internal/domain/plan.go) | `TestRuntimeDependents`, `TestBuildActionPlanBlocksRuntimeRemoval` |
+| Latest version honors the version request; failures never report outdated | [`internal/engine/inspector.go`](../../internal/engine/inspector.go) | `TestLatestVersionUsesVersionRequest`, `TestLatestVersionFailureSetsErrorStatus` |
+| Install and migrate keep the request (Node stays on LTS); prerequisites survive catalogs without runtimes | [`internal/adapter/mise.go`](../../internal/adapter/mise.go), [`internal/domain/plan.go`](../../internal/domain/plan.go) | `TestRuntimeInstallKeepsVersionRequest`, `TestPrerequisitesWithoutRuntimeEntries` |
+| TUI warns about outdated runtimes, `u` queues them, `5` jumps to Runtimes | [`internal/tui/app.go`](../../internal/tui/app.go), [`internal/tui/render.go`](../../internal/tui/render.go) | `TestRuntimeWarningListsOutdatedMiseRuntimes`, `TestRuntimeWarningEmptyWhenCurrentOrUnmanaged`, `TestUQueuesOutdatedRuntimes`, `TestJumpToRuntimesCategory`, `TestDemoShowsOutdatedRuntime` |
+| `doctor` reports runtimes from cached state, prints the fix, and never executes a plan | [`internal/cli/doctor.go`](../../internal/cli/doctor.go) | `TestDoctorReportsOutdatedRuntimes`, `TestDoctorJSONIncludesRuntimes`, `TestDoctorRuntimesWithoutCache`, `TestDoctorRuntimesReportedWhenIntegrated`, `TestDoctorUnmanagedRuntime`, `TestDoctorFixStillOnlyTouchesRC`, `TestDoctorDemoShowsOutdatedRuntime` |

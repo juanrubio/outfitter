@@ -21,8 +21,8 @@ func TestLoadDefault(t *testing.T) {
 		t.Fatalf("settings = %#v, want %#v", cat.Settings, domain.DefaultSettings())
 	}
 
-	if len(cat.Tools) != 50 {
-		t.Fatalf("tools = %d, want 50", len(cat.Tools))
+	if len(cat.Tools) != 52 {
+		t.Fatalf("tools = %d, want 52", len(cat.Tools))
 	}
 	wantIDs := []string{
 		"claude-code", "codex", "muse", "antigravity-cli", "opencode", "pi", "omp", "gemini-cli", "copilot-cli",
@@ -36,8 +36,8 @@ func TestLoadDefault(t *testing.T) {
 			t.Errorf("tool %d = %q, want %q", index, cat.Tools[index].ID, want)
 		}
 	}
-	if len(cat.Categories) != 4 {
-		t.Fatalf("categories = %d, want 4", len(cat.Categories))
+	if len(cat.Categories) != 5 {
+		t.Fatalf("categories = %d, want 5", len(cat.Categories))
 	}
 	if len(cat.Profiles) != 4 {
 		t.Fatalf("profiles = %d, want 4", len(cat.Profiles))
@@ -53,6 +53,7 @@ func TestLoadDefault(t *testing.T) {
 		{"ai-tuis", 2, "AI TUIS & PERSONAL TOOLS", 6},
 		{"terminal", 3, "TERMINAL & SESSION MANAGEMENT", 22},
 		{"utilities", 4, "AGENT & CLI UTILITIES", 13},
+		{"runtimes", 5, "RUNTIMES", 2},
 	}
 	for index, want := range categories {
 		got := cat.Categories[index]
@@ -107,7 +108,7 @@ func TestLoadDefault(t *testing.T) {
 		if tool.InstallCmd == "" || tool.UpdateCmd == "" || tool.RemoveCmd == "" {
 			t.Errorf("tool %q has an empty command", tool.ID)
 		}
-		if len(tool.Profiles) == 0 {
+		if len(tool.Profiles) == 0 && !tool.Runtime {
 			t.Errorf("tool %q has no profiles", tool.ID)
 		}
 		if tool.VersionRegex != "" {
@@ -284,11 +285,11 @@ tools = ["tmux", "gh", "claude-code", "codex", "openclaw", "boardwalk", "ripgrep
 		t.Fatal(err)
 	}
 
-	if len(cat.Tools) != 51 {
-		t.Fatalf("tools = %d, want 51", len(cat.Tools))
+	if len(cat.Tools) != 53 {
+		t.Fatalf("tools = %d, want 53", len(cat.Tools))
 	}
-	if len(cat.Categories) != 4 {
-		t.Fatalf("categories = %d, want 4", len(cat.Categories))
+	if len(cat.Categories) != 5 {
+		t.Fatalf("categories = %d, want 5", len(cat.Categories))
 	}
 	if len(cat.Profiles) != 5 {
 		t.Fatalf("profiles = %d, want 5", len(cat.Profiles))
@@ -392,8 +393,8 @@ disabled = true
 	if _, ok := cat.ToolByID("btop"); ok {
 		t.Fatal("disabled btop should not be active")
 	}
-	if len(cat.Tools) != 49 {
-		t.Fatalf("tools = %d, want 49", len(cat.Tools))
+	if len(cat.Tools) != 51 {
+		t.Fatalf("tools = %d, want 51", len(cat.Tools))
 	}
 
 	for _, profileID := range []string{"desktop", "server"} {
@@ -440,11 +441,11 @@ category = "security"
 		t.Fatalf("custom remove command = %q", tool.RemoveCmd)
 	}
 
-	if len(cat.Categories) != 5 {
-		t.Fatalf("categories = %d, want 5", len(cat.Categories))
+	if len(cat.Categories) != 6 {
+		t.Fatalf("categories = %d, want 6", len(cat.Categories))
 	}
-	category := cat.Categories[4]
-	if category.ID != "security" || category.Num != 5 || category.Title != "SECURITY" {
+	category := cat.Categories[5]
+	if category.ID != "security" || category.Num != 6 || category.Title != "SECURITY" {
 		t.Fatalf("custom category = %#v", category)
 	}
 
@@ -674,8 +675,8 @@ func TestLoadFromEmptyBytes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cat.Tools) != 50 {
-		t.Fatalf("tools = %d, want 50", len(cat.Tools))
+	if len(cat.Tools) != 52 {
+		t.Fatalf("tools = %d, want 52", len(cat.Tools))
 	}
 }
 
@@ -687,8 +688,8 @@ func TestLoadUsesDefaultUserCatalogWhenPresent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cat.Tools) != 50 {
-		t.Fatalf("tools without user catalog = %d, want 50", len(cat.Tools))
+	if len(cat.Tools) != 52 {
+		t.Fatalf("tools without user catalog = %d, want 52", len(cat.Tools))
 	}
 
 	dir := filepath.Join(home, ".config", "outfitter")
@@ -736,4 +737,79 @@ func contains(values []string, wanted string) bool {
 		}
 	}
 	return false
+}
+
+func TestDefaultCatalogHasRuntimes(t *testing.T) {
+	cat, err := catalog.LoadDefault()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"node": "lts", "uv": "latest"}
+	for id, request := range want {
+		var found *domain.Tool
+		for index := range cat.Tools {
+			if cat.Tools[index].ID == id {
+				found = &cat.Tools[index]
+			}
+		}
+		if found == nil {
+			t.Fatalf("runtime %q missing from default catalog", id)
+		}
+		if !found.Runtime || found.VersionRequest != request || found.CategoryID != "runtimes" {
+			t.Errorf("%s = %#v, want runtime in category runtimes with request %q", id, *found, request)
+		}
+		if found.Backend != domain.BackendMiseGitHub || found.Package != id {
+			t.Errorf("%s backend/package = %q/%q, want mise:github/%s", id, found.Backend, found.Package, id)
+		}
+		if len(found.Profiles) != 0 {
+			t.Errorf("%s profiles = %v, want none", id, found.Profiles)
+		}
+	}
+	for _, profile := range cat.Profiles {
+		for _, id := range profile.Tools {
+			if domain.IsRuntimeID(id) {
+				t.Errorf("profile %q lists runtime %q", profile.ID, id)
+			}
+		}
+	}
+}
+
+func TestUserCatalogRejectsRuntimeMisuse(t *testing.T) {
+	tests := []struct {
+		name string
+		toml string
+		want string
+	}{
+		{
+			name: "runtime flag on custom tool",
+			toml: "[[tools]]\nid = \"mytool\"\nbinary = \"mytool\"\nbackend = \"mise:ubi\"\npackage = \"a/b\"\nruntime = true\n",
+			want: "runtime",
+		},
+		{
+			name: "runtime added to profile",
+			toml: "[[tools]]\nid = \"node\"\nprofiles = [\"minimal\"]\n",
+			want: "runtime",
+		},
+		{
+			name: "runtime listed in profile tools",
+			toml: "[[profiles]]\nid = \"minimal\"\ntools = [\"node\", \"fzf\"]\n",
+			want: "runtime",
+		},
+		{
+			name: "unknown key still rejected",
+			toml: "[catalog]\nschema = 1\n\n[[tools]]\nid = \"node\"\nbogus = 1\n",
+			want: "unknown key",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := catalog.LoadFromBytes([]byte(test.toml))
+			if err == nil {
+				t.Fatal("expected an error")
+			}
+			if !strings.Contains(err.Error(), test.want) {
+				t.Fatalf("error = %q, want substring %q", err, test.want)
+			}
+		})
+	}
 }

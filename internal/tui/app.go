@@ -588,7 +588,7 @@ func (m *Model) updateKey(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.moveSelection(10)
 	case "pgup":
 		m.moveSelection(-10)
-	case "1", "2", "3", "4":
+	case "1", "2", "3", "4", "5":
 		m.jumpToCategory(int(keystroke[0] - '0'))
 	case "tab":
 		m.toggleFocusedCategory()
@@ -716,6 +716,27 @@ func (m *Model) selfUpdateWarning() string {
 	}
 	return fmt.Sprintf("⬆ Outfitter %s available (you have %s) · [O] update Outfitter",
 		m.selfState.LatestVersion, m.selfState.CurrentVersion)
+}
+
+// runtimeWarning is the persistent header line shown while a mise-owned
+// runtime (node, uv) is behind its upstream version. Runtimes that mise does
+// not own are left out: Outfitter cannot update them.
+func (m *Model) runtimeWarning() string {
+	var parts []string
+	for _, tool := range m.catalog.Tools {
+		if !tool.Runtime {
+			continue
+		}
+		state := m.states[tool.ID]
+		if !state.IsMiseOutdated() {
+			continue
+		}
+		parts = append(parts, fmt.Sprintf("%s %s → %s", tool.Name, state.InstalledVersion, state.LatestVersion))
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return "⬆ " + strings.Join(parts, " · ") + " available · [u] queue updates"
 }
 
 func (m *Model) openSelfUpdate() (tea.Model, tea.Cmd) {

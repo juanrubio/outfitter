@@ -127,13 +127,49 @@ type Tool struct {
 	VersionArgs  []string    `json:"version_args" toml:"version_args"`
 	VersionRegex string      `json:"version_regex" toml:"version_regex"`
 	Disabled     bool        `json:"disabled" toml:"disabled"`
+	// Runtime marks a language runtime Outfitter installs as a prerequisite
+	// (node, uv). Runtimes are never part of profiles and cannot be removed
+	// while installed tools depend on them.
+	Runtime bool `json:"runtime" toml:"runtime"`
+	// VersionRequest is the mise version request ("lts", "latest", "24").
+	// Empty means latest.
+	VersionRequest string `json:"version_request" toml:"version_request"`
+}
+
+// Request returns the mise version request for the tool, defaulting to
+// "latest".
+func (t Tool) Request() string {
+	if t.VersionRequest == "" {
+		return "latest"
+	}
+	return t.VersionRequest
+}
+
+// runtimeBackends maps each runtime Outfitter manages as a prerequisite to
+// the backend of the tools that depend on it.
+var runtimeBackends = map[string]BackendType{
+	"node": BackendMiseNPM,
+	"uv":   BackendUV,
+}
+
+// IsRuntimeID reports whether id names a runtime Outfitter manages as a
+// prerequisite.
+func IsRuntimeID(id string) bool {
+	_, ok := runtimeBackends[id]
+	return ok
+}
+
+// IsOhMyPi identifies the Oh My Pi tool, whose mise request is matched
+// against one exact GitHub backend key.
+func (t Tool) IsOhMyPi() bool {
+	return t.Binary == "omp" && t.Backend == BackendMiseGitHub &&
+		(t.Package == "can1357/oh-my-pi" || t.Package == "github:can1357/oh-my-pi")
 }
 
 // RequiresGlobalMiseOwnership identifies tools managed only through their
-// explicit global mise request.
+// explicit global mise request: Oh My Pi and the runtimes (node, uv).
 func (t Tool) RequiresGlobalMiseOwnership() bool {
-	return t.Binary == "omp" && t.Backend == BackendMiseGitHub &&
-		(t.Package == "can1357/oh-my-pi" || t.Package == "github:can1357/oh-my-pi")
+	return t.Runtime || t.IsOhMyPi()
 }
 
 // ToolState is the observed installation and upstream state for a tool.
@@ -145,8 +181,12 @@ type ToolState struct {
 	ProvenanceDetail string      `json:"provenance_detail"`
 	CheckStatus      CheckStatus `json:"check_status"`
 	LastError        string      `json:"last_error"`
-	ShadowedBy       string      `json:"shadowed_by,omitempty"`
-	ShadowVersion    string      `json:"shadow_version,omitempty"`
+	// RequestedVersion is the global mise request that owns a runtime
+	// ("lts", "22", an exact pin), so its latest version is resolved against
+	// the user's own request.
+	RequestedVersion string `json:"requested_version,omitempty"`
+	ShadowedBy       string `json:"shadowed_by,omitempty"`
+	ShadowVersion    string `json:"shadow_version,omitempty"`
 	// RemovalCommand is a manager-specific removal command discovered
 	// for the installed binary (for example npm uninstall for an
 	// npm-global install). Empty means plain rm of BinaryPath.
@@ -194,6 +234,13 @@ func (s ToolState) ManagedByBackend(backend BackendType) bool {
 	default:
 		return false
 	}
+}
+
+// IsMiseOutdated reports whether mise owns the installation and a newer
+// version is known. Updates for installs owned by another manager are not
+// something Outfitter can apply.
+func (s ToolState) IsMiseOutdated() bool {
+	return s.Provenance == ProvenanceMise && s.IsOutdated()
 }
 
 // IsOutdated reports whether both versions are known and LatestVersion is

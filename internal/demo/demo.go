@@ -149,6 +149,16 @@ var stateSpecs = map[string]stateSpec{
 		provenance: domain.ProvenanceMise,
 		detail:     "Managed by mise (aqua:dandavison/delta)",
 	},
+	"node": {
+		installed: "24.22.0", latest: "24.23.0", path: "~/.local/share/mise/shims/node",
+		provenance: domain.ProvenanceMise,
+		detail:     "Managed by mise (global node@lts)",
+	},
+	"uv": {
+		installed: "0.13.7", latest: "0.13.7", path: "~/.local/share/mise/shims/uv",
+		provenance: domain.ProvenanceMise,
+		detail:     "Managed by mise (global uv@latest)",
+	},
 	"glow": {
 		installed: "2.0.0", latest: "2.0.0", path: "~/.local/bin/glow",
 		provenance: domain.ProvenanceMise,

@@ -19,6 +19,9 @@ live under `docs/`.
   (Phases 0–6), subagent delegation, review gates, and traceability matrix.
 - [Goal Execution Prompt](prompts/implement-all-phases.md) — Autonomous
   end-to-end implementation and review prompt.
+- [Runtime Staleness Design](superpowers/specs/2026-12-08-runtime-staleness-design.md)
+  and [Implementation Plan](superpowers/plans/2026-12-08-runtime-staleness.md) —
+  Detecting and updating outdated mise-managed runtimes (node, uv).
 - [Implementation Progress](evidence/implementation-progress.md) — Phase status
   and verification evidence.
 - [Requirements Traceability](evidence/traceability.md) — Product and TUI

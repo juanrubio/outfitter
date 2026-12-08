@@ -200,6 +200,21 @@ after its exit gate passes and a review record is written under
   export round-trips.
 - Verification: `make check`, `make race`, and `make all` exit 0.
 
+## Runtime Staleness Evidence
+
+- Status: implemented; review record in
+  [`reviews/runtime-staleness.md`](reviews/runtime-staleness.md).
+- `node` and `uv` are catalog runtimes (`runtime = true`, `version_request`),
+  owned through the global mise request, excluded from profiles, and guarded
+  against removal while installed tools depend on them.
+- The inspector resolves `mise latest <runtime>@<request>`; install and migrate
+  commands keep `node@lts`.
+- The TUI catalog view shows a runtime warning line and `u` queues runtime
+  updates through Plan & Apply; `5` jumps to Runtimes.
+- `outfitter doctor` reports runtimes from cached state with the exact
+  `outfitter update ...` fix and in `--json`.
+- Verification: `make check` and `make race` exit 0 (see the review record).
+
 ## Phase Status Legend
 
 - **Not started:** No implementation work has begun.

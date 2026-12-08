@@ -1101,3 +1101,216 @@ func TestMuseInstalledPathIsPreferred(t *testing.T) {
 		t.Fatalf("state = %+v", state)
 	}
 }
+
+func runtimeTestTool() domain.Tool {
+	tool := testTool("node", "node", domain.BackendMiseGitHub, "node")
+	tool.Runtime = true
+	tool.VersionRequest = "lts"
+	return tool
+}
+
+func TestInspectLocalReadsGlobalInventoryForRuntimes(t *testing.T) {
+	t.Parallel()
+	home := t.TempDir()
+	shim := filepath.Join(home, ".local", "share", "mise", "shims", "node")
+	writeTestFile(t, shim, "shim", 0o755)
+	tool := runtimeTestTool()
+	var globalReads atomic.Int32
+	inspector := &Inspector{
+		HomeDir:  home,
+		LookPath: lookPathFromMap(map[string]string{"node": shim, "mise": "/usr/bin/mise"}),
+		Runner: &fakeRunner{respond: func(_ context.Context, _ string, args ...string) ([]byte, error) {
+			if len(args) > 0 && args[0] == "ls" {
+				for _, arg := range args {
+					if arg == "--global" {
+						globalReads.Add(1)
+						return []byte(`{"node":[{"version":"24.22.0","installed":true,"active":true}]}`), nil
+					}
+				}
+				// A project-local .mise.toml makes a different Node active.
+				return []byte(`{"node":[{"version":"22.1.0","installed":true,"active":true}]}`), nil
+			}
+			return []byte("v24.22.0"), nil
+		}},
+	}
+	state := inspector.InspectLocal(context.Background(), testCatalog(tool))[tool.ID]
+	if globalReads.Load() == 0 {
+		t.Fatal("runtime inspection never read the global mise inventory")
+	}
+	if state.InstalledVersion != "24.22.0" || state.Provenance != domain.ProvenanceMise {
+		t.Fatalf("state = %+v, want global 24.22.0 owned by mise", state)
+	}
+}
+
+func TestInspectLocalExternalRuntimeIsUnmanaged(t *testing.T) {
+	t.Parallel()
+	home := t.TempDir()
+	nvmNode := filepath.Join(home, ".nvm", "versions", "node", "v20.1.0", "bin", "node")
+	writeTestFile(t, nvmNode, "binary", 0o755)
+	tool := runtimeTestTool()
+	inspector := &Inspector{
+		HomeDir:  home,
+		LookPath: lookPathFromMap(map[string]string{"node": nvmNode, "mise": "/usr/bin/mise"}),
+		Runner: &fakeRunner{respond: func(_ context.Context, _ string, args ...string) ([]byte, error) {
+			if len(args) > 0 && args[0] == "ls" {
+				return []byte(`{}`), nil
+			}
+			return []byte("v20.1.0"), nil
+		}},
+	}
+	cat := testCatalog(tool)
+	states := inspector.InspectLocal(context.Background(), cat)
+	state := states[tool.ID]
+	if state.Provenance == domain.ProvenanceMise {
+		t.Fatalf("nvm Node classified as mise-owned: %+v", state)
+	}
+	for _, action := range []domain.DesiredAction{domain.ActionUpdate, domain.ActionRemove} {
+		plan := domain.BuildActionPlan(cat.Tools, states, map[string]domain.DesiredAction{tool.ID: action}, true, "2026.10.1")
+		if steps := plan.Steps(); len(steps) != 1 || steps[0].Blocked == "" {
+			t.Fatalf("%s plan = %+v, want one blocked step", action, plan)
+		}
+	}
+}
+
+func TestLatestVersionUsesVersionRequest(t *testing.T) {
+	t.Parallel()
+	runner := &fakeRunner{respond: func(_ context.Context, _ string, args ...string) ([]byte, error) {
+		if len(args) == 2 && args[0] == "latest" {
+			switch args[1] {
+			case "node@lts":
+				return []byte("24.23.0\n"), nil
+			case "uv@latest":
+				return []byte("0.13.13\n"), nil
+			case "npm:@openai/codex":
+				return []byte("0.170.0\n"), nil
+			}
+		}
+		return nil, errors.New("unexpected command")
+	}}
+	node := runtimeTestTool()
+	uv := testTool("uv", "uv", domain.BackendMiseGitHub, "uv")
+	uv.Runtime = true
+	uv.VersionRequest = "latest"
+	codex := testTool("codex", "codex", domain.BackendMiseNPM, "@openai/codex")
+	inspector := &Inspector{
+		HomeDir:  t.TempDir(),
+		Runner:   runner,
+		LookPath: lookPathFromMap(map[string]string{"mise": "/usr/local/bin/mise"}),
+	}
+	states := inspector.InspectUpstream(context.Background(), testCatalog(node, uv, codex), nil, nil)
+	for id, want := range map[string]string{"node": "24.23.0", "uv": "0.13.13", "codex": "0.170.0"} {
+		if got := states[id]; got.LatestVersion != want || got.CheckStatus != domain.StatusReady {
+			t.Errorf("%s state = %+v, want latest %s", id, got, want)
+		}
+	}
+}
+
+func TestLatestVersionFailureSetsErrorStatus(t *testing.T) {
+	t.Parallel()
+	runner := &fakeRunner{respond: func(context.Context, string, ...string) ([]byte, error) {
+		return nil, errors.New("network unreachable")
+	}}
+	node := runtimeTestTool()
+	inspector := &Inspector{
+		HomeDir:  t.TempDir(),
+		Runner:   runner,
+		LookPath: lookPathFromMap(map[string]string{"mise": "/usr/local/bin/mise"}),
+	}
+	current := map[string]domain.ToolState{"node": {InstalledVersion: "24.22.0", Provenance: domain.ProvenanceMise}}
+	state := inspector.InspectUpstream(context.Background(), testCatalog(node), current, nil)["node"]
+	if state.CheckStatus != domain.StatusError || state.LatestVersion != "" || state.IsOutdated() {
+		t.Fatalf("state = %+v, want error status, no latest version, not outdated", state)
+	}
+}
+
+func TestUpstreamSkipsUnmanagedInstalledRuntime(t *testing.T) {
+	t.Parallel()
+	node := runtimeTestTool()
+	runner := &fakeRunner{respond: func(context.Context, string, ...string) ([]byte, error) {
+		return []byte("24.23.0\n"), nil
+	}}
+	inspector := &Inspector{
+		HomeDir:  t.TempDir(),
+		Runner:   runner,
+		LookPath: lookPathFromMap(map[string]string{"mise": "/usr/local/bin/mise"}),
+	}
+	nvm := map[string]domain.ToolState{"node": {
+		InstalledVersion: "20.1.0", Provenance: domain.ProvenanceExternal, BinaryPath: "/home/u/.nvm/bin/node",
+	}}
+	state := inspector.InspectUpstream(context.Background(), testCatalog(node), nvm, nil)["node"]
+	if state.LatestVersion != "" || state.IsOutdated() || state.CheckStatus != domain.StatusReady {
+		t.Fatalf("nvm Node state = %+v, want no latest version and not outdated", state)
+	}
+	if runner.called("/usr/local/bin/mise", "latest", "node@lts") {
+		t.Fatal("an unmanaged Node was compared against mise's latest")
+	}
+
+	// A runtime that is not installed still needs its latest version for the
+	// install plan.
+	missing := inspector.InspectUpstream(context.Background(), testCatalog(node), nil, nil)["node"]
+	if missing.LatestVersion != "24.23.0" {
+		t.Fatalf("missing runtime latest = %q, want 24.23.0", missing.LatestVersion)
+	}
+}
+
+func TestRuntimeLatestFollowsGlobalRequest(t *testing.T) {
+	t.Parallel()
+	home := t.TempDir()
+	shim := filepath.Join(home, ".local", "share", "mise", "shims", "node")
+	writeTestFile(t, shim, "shim", 0o755)
+	node := runtimeTestTool() // catalog default request is lts
+	runner := &fakeRunner{respond: func(_ context.Context, _ string, args ...string) ([]byte, error) {
+		switch {
+		case len(args) > 0 && args[0] == "ls":
+			return []byte(`{"node":[{"version":"22.1.0","requested_version":"22","installed":true,"active":true}]}`), nil
+		case len(args) == 2 && args[0] == "latest" && args[1] == "node@22":
+			return []byte("22.1.0\n"), nil
+		case len(args) == 2 && args[0] == "latest":
+			return []byte("24.23.0\n"), nil
+		}
+		return []byte("v22.1.0"), nil
+	}}
+	inspector := &Inspector{
+		HomeDir:  home,
+		Runner:   runner,
+		LookPath: lookPathFromMap(map[string]string{"node": shim, "mise": "/usr/local/bin/mise"}),
+	}
+	cat := testCatalog(node)
+	local := inspector.InspectLocal(context.Background(), cat)
+	state := inspector.InspectUpstream(context.Background(), cat, local, nil)["node"]
+	if state.LatestVersion != "22.1.0" || state.IsOutdated() {
+		t.Fatalf("state = %+v, want latest 22.1.0 (the user's node@22 request) and not outdated", state)
+	}
+}
+
+func TestInspectLocalRuntimeOutsideGlobalConfigIsNotInstalled(t *testing.T) {
+	t.Parallel()
+	home := t.TempDir()
+	shim := filepath.Join(home, ".local", "share", "mise", "shims", "node")
+	writeTestFile(t, shim, "shim", 0o755)
+	node := runtimeTestTool()
+	runner := &fakeRunner{respond: func(_ context.Context, name string, args ...string) ([]byte, error) {
+		if len(args) > 0 && args[0] == "ls" {
+			for _, arg := range args {
+				if arg == "--global" {
+					return []byte(`{}`), nil // no global node
+				}
+			}
+			// A project-local .mise.toml pins Node 20.
+			return []byte(`{"node":[{"version":"20.1.0","installed":true,"active":true}]}`), nil
+		}
+		return []byte("v20.1.0"), nil
+	}}
+	inspector := &Inspector{
+		HomeDir:  home,
+		Runner:   runner,
+		LookPath: lookPathFromMap(map[string]string{"node": shim, "mise": "/usr/local/bin/mise"}),
+	}
+	state := inspector.InspectLocal(context.Background(), testCatalog(node))["node"]
+	if state.IsInstalled() || state.InstalledVersion != "" || state.Provenance != domain.ProvenanceNone {
+		t.Fatalf("state = %+v, want not installed: Node is only a project-local mise install", state)
+	}
+	if runner.called(shim, "--version") {
+		t.Fatal("the project-resolved shim was executed to read a version")
+	}
+}
