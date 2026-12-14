@@ -166,10 +166,16 @@ func (t Tool) IsOhMyPi() bool {
 		(t.Package == "can1357/oh-my-pi" || t.Package == "github:can1357/oh-my-pi")
 }
 
+// IsSynthCity identifies the Synth City TUI's explicit GitHub backend.
+func (t Tool) IsSynthCity() bool {
+	pkg, _, _ := strings.Cut(strings.TrimPrefix(t.Package, "github:"), "[")
+	return t.Binary == "synth" && t.Backend == BackendMiseGitHub && pkg == "albiexai/synth-city"
+}
+
 // RequiresGlobalMiseOwnership identifies tools managed only through their
-// explicit global mise request: Oh My Pi and the runtimes (node, uv).
+// explicit global mise request.
 func (t Tool) RequiresGlobalMiseOwnership() bool {
-	return t.Runtime || t.IsOhMyPi()
+	return t.Runtime || t.IsOhMyPi() || t.IsSynthCity()
 }
 
 // ToolState is the observed installation and upstream state for a tool.

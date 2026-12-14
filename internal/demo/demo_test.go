@@ -18,11 +18,11 @@ func TestLoadSnapshot(t *testing.T) {
 	if snapshot.Catalog == nil {
 		t.Fatal("catalog is nil")
 	}
-	if len(snapshot.Catalog.Tools) != 52 {
-		t.Fatalf("catalog tools = %d, want 52", len(snapshot.Catalog.Tools))
+	if len(snapshot.Catalog.Tools) != 53 {
+		t.Fatalf("catalog tools = %d, want 53", len(snapshot.Catalog.Tools))
 	}
-	if len(snapshot.States) != 52 {
-		t.Fatalf("states = %d, want 52", len(snapshot.States))
+	if len(snapshot.States) != 53 {
+		t.Fatalf("states = %d, want 53", len(snapshot.States))
 	}
 	if !snapshot.MiseInstalled {
 		t.Fatal("demo mise should be installed")

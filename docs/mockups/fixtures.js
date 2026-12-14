@@ -15,7 +15,7 @@ globalThis.OUTFITTER_FIXTURES = {
       description: 'Complete workstation rig: all coding harnesses, AI TUIs, terminal tools, and browser/MCP utilities.',
       tools: [
         'claude-code', 'codex', 'muse', 'antigravity-cli', 'opencode', 'pi', 'omp', 'gemini-cli', 'copilot-cli',
-        'boardwalk', 'trailmark', 'quotary', 'codexbar', 'openclaw', 'mercadona-cli',
+        'boardwalk', 'trailmark', 'quotary', 'codexbar', 'openclaw', 'mercadona-cli', 'synth-city',
         'tmux', 'hive', 'gh', 'lazygit', 'fzf', 'delta', 'glow', 'ripgrep', 'fd', 'jq', 'btop',
         'browser-use', 'mcporter', 'oracle', 'summarize', 'wacli', 'hcloud'
       ]
@@ -27,7 +27,7 @@ globalThis.OUTFITTER_FIXTURES = {
       description: 'Tuned for Ubuntu home servers & Hetzner VPS agent workers (no desktop GUI or browser dependencies).',
       tools: [
         'claude-code', 'codex', 'muse', 'antigravity-cli', 'opencode', 'omp',
-        'boardwalk', 'trailmark', 'openclaw', 'mercadona-cli',
+        'boardwalk', 'trailmark', 'openclaw', 'mercadona-cli', 'synth-city',
         'tmux', 'hive', 'gh', 'lazygit', 'fzf', 'delta', 'ripgrep', 'fd', 'jq', 'btop',
         'wacli', 'hcloud'
       ]
@@ -317,6 +317,24 @@ globalThis.OUTFITTER_FIXTURES = {
       installCmd: 'mise use --global npm:mercadona-cli@latest',
       updateCmd: 'mise upgrade npm:mercadona-cli',
       removeCmd: 'mise unuse --global npm:mercadona-cli'
+    },
+
+    {
+      id: 'synth-city',
+      name: 'Albiex Synth City TUI',
+      binary: 'synth',
+      category: 'ai-tuis',
+      backend: 'mise:github',
+      package: 'albiexai/synth-city[asset_pattern=synth-{darwin_os}-{amd64_arch},bin=synth]',
+      installed: null,
+      latest: '4.5.2',
+      path: null,
+      provenance: 'Not installed',
+      sudo: false,
+      description: 'Terminal client for viewing Albiex Synth City factories and agent teams.',
+      installCmd: `mise use --global 'github:albiexai/synth-city[asset_pattern=synth-{darwin_os}-{amd64_arch},bin=synth]@latest'`,
+      updateCmd: `mise --cd / upgrade 'github:albiexai/synth-city[asset_pattern=synth-{darwin_os}-{amd64_arch},bin=synth]'`,
+      removeCmd: `mise unuse --global 'github:albiexai/synth-city[asset_pattern=synth-{darwin_os}-{amd64_arch},bin=synth]'`
     },
 
     // Category 3: Terminal & Session Management

@@ -73,6 +73,8 @@ func (a *Adapter) miseCommands(step domain.PlanStep) ([]CommandSpec, error) {
 		// "All tools are up to date" and changes nothing.
 		if step.Migrate {
 			specs = append(specs, miseSpecCommand(mise, "use", "--global", spec+"@"+step.Tool.Request()))
+		} else if step.Tool.IsSynthCity() {
+			specs = append(specs, miseSpecCommand(mise, "--cd", "/", "upgrade", spec))
 		} else if step.Tool.RequiresGlobalMiseOwnership() {
 			specs = append(specs, miseSpecCommand(mise, "upgrade", "--global", spec))
 		} else {

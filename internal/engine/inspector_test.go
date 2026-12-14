@@ -222,6 +222,26 @@ func TestInspectLocalOMPRequiresMatchingMiseInstallation(t *testing.T) {
 	}
 }
 
+func TestInspectLocalSynthCityProjectRequestIsUnverified(t *testing.T) {
+	t.Parallel()
+	tool := testTool("synth-city", "synth", domain.BackendMiseGitHub, "albiexai/synth-city")
+	cat := testCatalog(tool)
+	inspector := &Inspector{
+		HomeDir:  t.TempDir(),
+		LookPath: lookPathFromMap(map[string]string{"mise": "/opt/mise"}),
+		Runner: &fakeRunner{respond: func(_ context.Context, _ string, args ...string) ([]byte, error) {
+			if strings.Contains(strings.Join(args, " "), "--global") {
+				return []byte(`{}`), nil
+			}
+			return []byte(`{"github:albiexai/synth-city":[{"version":"4.5.0","installed":true}]}`), nil
+		}},
+	}
+	state := inspector.InspectLocal(context.Background(), cat)[tool.ID]
+	if state.Provenance != domain.ProvenanceUnverified {
+		t.Fatalf("Synth City state = %+v, want unverified project installation", state)
+	}
+}
+
 func TestOMPMiseOwnershipUsesExactBackend(t *testing.T) {
 	t.Parallel()
 	tool := testTool("omp", "omp", domain.BackendMiseGitHub, "can1357/oh-my-pi")

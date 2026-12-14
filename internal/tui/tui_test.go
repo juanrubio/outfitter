@@ -358,7 +358,7 @@ func TestFilterCycling(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.filter != filterAll || !strings.Contains(m.View().Content, "[ All (52) ]") {
+	if m.filter != filterAll || !strings.Contains(m.View().Content, "[ All (53) ]") {
 		t.Fatalf("initial filter = %q", m.filter)
 	}
 
@@ -389,7 +389,7 @@ func TestFilterCycling(t *testing.T) {
 		t.Fatalf("filter = %q", m.filter)
 	}
 	pressKey(m, 'f', "f")
-	if m.filter != filterUninstalled || !strings.Contains(m.View().Content, "[ Not installed (11) ]") {
+	if m.filter != filterUninstalled || !strings.Contains(m.View().Content, "[ Not installed (12) ]") {
 		t.Fatalf("filter = %q", m.filter)
 	}
 	pressKey(m, 'f', "f")

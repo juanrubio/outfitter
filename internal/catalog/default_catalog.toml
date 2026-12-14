@@ -39,7 +39,7 @@ short = "Desktop"
 description = "Complete workstation rig: all coding harnesses, AI TUIs, terminal tools, and browser/MCP utilities."
 tools = [
   "claude-code", "codex", "muse", "antigravity-cli", "opencode", "pi", "omp", "gemini-cli", "copilot-cli",
-  "boardwalk", "trailmark", "quotary", "codexbar", "openclaw", "mercadona-cli", "openusage",
+  "boardwalk", "trailmark", "quotary", "codexbar", "openclaw", "mercadona-cli", "openusage", "synth-city",
   "tmux", "byobu", "hive", "herdr", "gh", "gh-dash", "lazygit", "fzf", "delta", "glow", "ripgrep", "fd", "jq", "btop",
   "zoxide", "eza", "bat", "dust", "broot", "tig", "htop", "porthole",
   "browser-use", "mcporter", "oracle", "summarize", "wacli", "twitter-cli", "hcloud", "aws-cli", "cloudflare-cf", "wrangler", "tailscale", "visidata",
@@ -52,7 +52,7 @@ short = "Server"
 description = "Tuned for Ubuntu home servers & Hetzner VPS agent workers (no desktop GUI or browser dependencies)."
 tools = [
   "claude-code", "codex", "muse", "antigravity-cli", "opencode", "omp",
-  "boardwalk", "trailmark", "openclaw", "mercadona-cli", "openusage",
+  "boardwalk", "trailmark", "openclaw", "mercadona-cli", "openusage", "synth-city",
   "tmux", "byobu", "hive", "herdr", "gh", "gh-dash", "lazygit", "fzf", "delta", "ripgrep", "fd", "jq", "btop",
   "zoxide", "eza", "bat", "dust", "broot", "tig", "htop", "porthole",
   "wacli", "twitter-cli", "hcloud", "aws-cli", "cloudflare-cf", "wrangler", "tailscale", "visidata",
@@ -319,6 +319,22 @@ update_cmd = "mise upgrade github:janekbaraniewski/openusage"
 remove_cmd = "mise unuse --global github:janekbaraniewski/openusage"
 version_args = ["--version"]
 version_regex = 'openusage version ([0-9]+\.[0-9]+\.[0-9]+)'
+
+[[tools]]
+id = "synth-city"
+name = "Albiex Synth City TUI"
+binary = "synth"
+category = "ai-tuis"
+backend = "mise:github"
+package = 'albiexai/synth-city[asset_pattern=synth-{darwin_os}-{amd64_arch},bin=synth]'
+sudo = false
+profiles = ["desktop", "server"]
+description = "Terminal client for viewing Albiex Synth City factories and agent teams."
+install_cmd = "mise use --global 'github:albiexai/synth-city[asset_pattern=synth-{darwin_os}-{amd64_arch},bin=synth]@latest'"
+update_cmd = "mise --cd / upgrade 'github:albiexai/synth-city[asset_pattern=synth-{darwin_os}-{amd64_arch},bin=synth]'"
+remove_cmd = "mise unuse --global 'github:albiexai/synth-city[asset_pattern=synth-{darwin_os}-{amd64_arch},bin=synth]'"
+version_args = ["--version"]
+version_regex = '^synth ([0-9]+\.[0-9]+\.[0-9]+)'
 
 # Category 3: Terminal & Session Management
 

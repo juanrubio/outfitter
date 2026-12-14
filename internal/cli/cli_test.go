@@ -142,8 +142,8 @@ func TestStatusHumanAndJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &entries); err != nil {
 		t.Fatalf("status --json is not valid JSON: %v\n%s", err, out)
 	}
-	if len(entries) != 52 {
-		t.Fatalf("status entries = %d, want 52", len(entries))
+	if len(entries) != 53 {
+		t.Fatalf("status entries = %d, want 53", len(entries))
 	}
 	found := false
 	for _, entry := range entries {
@@ -224,8 +224,8 @@ func TestCheckHumanJSONAndCache(t *testing.T) {
 	if payload.OutdatedCount != 1 || len(payload.Updates) != 1 || payload.Updates[0] != "codex" {
 		t.Fatalf("unexpected check payload: %+v", payload)
 	}
-	if len(payload.Tools) != 52 {
-		t.Fatalf("check tools = %d, want 52", len(payload.Tools))
+	if len(payload.Tools) != 53 {
+		t.Fatalf("check tools = %d, want 53", len(payload.Tools))
 	}
 }
 
@@ -438,9 +438,10 @@ func TestInstallDryRunAndUnknown(t *testing.T) {
 		states := inspectLocal(ctx, cat)
 		delete(states, "antigravity-cli")
 		delete(states, "omp")
+		delete(states, "synth-city")
 		return states
 	}
-	out, err = runCLI(t, deps, "install", "antigravity-cli", "omp", "--dry-run")
+	out, err = runCLI(t, deps, "install", "antigravity-cli", "omp", "synth-city", "--dry-run")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -449,6 +450,8 @@ func TestInstallDryRunAndUnknown(t *testing.T) {
 		"$ curl -fsSL https://antigravity.google/cli/install.sh | bash",
 		"install omp",
 		"$ mise use --global github:can1357/oh-my-pi@latest",
+		"install synth-city",
+		`$ mise use --global 'github:albiexai/synth-city[asset_pattern=synth-{darwin_os}-{amd64_arch},bin=synth]@latest'`,
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("install dry-run missing %q:\n%s", want, out)
@@ -865,7 +868,7 @@ func TestCatalogExportParses(t *testing.T) {
 	if err != nil {
 		t.Fatalf("exported catalog does not parse: %v\n%s", err, out)
 	}
-	if len(parsed.Tools) != 52 || len(parsed.Profiles) != 4 {
+	if len(parsed.Tools) != 53 || len(parsed.Profiles) != 4 {
 		t.Fatalf("exported catalog has %d tools and %d profiles", len(parsed.Tools), len(parsed.Profiles))
 	}
 }

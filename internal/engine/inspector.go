@@ -153,7 +153,7 @@ func (i *Inspector) InspectLocal(ctx context.Context, cat *catalog.Catalog) map[
 				global = i.readMiseInventory(ctx, misePath, true)
 			}
 			state := i.inspectTool(ctx, tool, global)
-			if tool.IsOhMyPi() && state.Provenance == domain.ProvenanceNone && (hasOhMyPiRequest(global) || hasOhMyPiRequest(installedByMise)) {
+			if state.Provenance == domain.ProvenanceNone && (hasExplicitMiseRequest(global, tool) || hasExplicitMiseRequest(installedByMise, tool)) {
 				state.Provenance = domain.ProvenanceUnverified
 				state.ProvenanceDetail = "Existing mise request; use mise to manage the configured installation"
 			}
@@ -320,10 +320,9 @@ func (i *Inspector) classify(
 		return domain.ProvenanceMise, miseDetail
 	}
 
-	// An omp launcher can be a shim or point into a package-manager tree.
-	// Only the matching mise inventory entry proves this backend owns it.
-	if tool.IsOhMyPi() {
-		return domain.ProvenanceUnverified, "No matching mise installation (github:can1357/oh-my-pi)"
+	// These GitHub tools require proof from the global mise inventory.
+	if tool.IsOhMyPi() || tool.IsSynthCity() {
+		return domain.ProvenanceUnverified, fmt.Sprintf("No matching global mise installation (%s)", miseSpec(tool))
 	}
 
 	normalized := filepath.ToSlash(resolvedPath)
@@ -557,8 +556,8 @@ func addMiseIndex(index map[string]miseInstalled, key string, installed miseInst
 }
 
 func lookupMise(index map[string]miseInstalled, tool domain.Tool) (miseInstalled, bool) {
-	if tool.IsOhMyPi() {
-		installed, ok := index["github:can1357/oh-my-pi"]
+	if tool.IsOhMyPi() || tool.IsSynthCity() {
+		installed, ok := index[miseSpec(tool)]
 		return installed, ok && !installed.Missing
 	}
 	for _, key := range miseLookupKeys(tool) {
@@ -569,10 +568,18 @@ func lookupMise(index map[string]miseInstalled, tool domain.Tool) (miseInstalled
 	return miseInstalled{}, false
 }
 
-func hasOhMyPiRequest(index map[string]miseInstalled) bool {
-	_, github := index["github:can1357/oh-my-pi"]
-	_, alias := index["oh-my-pi"]
-	return github || alias
+func hasExplicitMiseRequest(index map[string]miseInstalled, tool domain.Tool) bool {
+	switch {
+	case tool.IsOhMyPi():
+		_, alias := index["oh-my-pi"]
+		_, github := index[miseSpec(tool)]
+		return alias || github
+	case tool.IsSynthCity():
+		_, github := index[miseSpec(tool)]
+		return github
+	default:
+		return false
+	}
 }
 
 func miseLookupKeys(tool domain.Tool) []string {

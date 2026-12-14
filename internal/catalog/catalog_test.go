@@ -21,12 +21,12 @@ func TestLoadDefault(t *testing.T) {
 		t.Fatalf("settings = %#v, want %#v", cat.Settings, domain.DefaultSettings())
 	}
 
-	if len(cat.Tools) != 52 {
-		t.Fatalf("tools = %d, want 52", len(cat.Tools))
+	if len(cat.Tools) != 53 {
+		t.Fatalf("tools = %d, want 53", len(cat.Tools))
 	}
 	wantIDs := []string{
 		"claude-code", "codex", "muse", "antigravity-cli", "opencode", "pi", "omp", "gemini-cli", "copilot-cli",
-		"boardwalk", "trailmark", "quotary", "codexbar", "mercadona-cli", "openusage",
+		"boardwalk", "trailmark", "quotary", "codexbar", "mercadona-cli", "openusage", "synth-city",
 		"tmux", "byobu", "hive", "herdr", "gh", "gh-dash", "lazygit", "fzf", "delta", "glow", "ripgrep", "fd", "jq", "btop",
 		"zoxide", "eza", "bat", "dust", "broot", "tig", "htop", "porthole",
 		"browser-use", "openclaw", "mcporter", "oracle", "summarize", "wacli", "twitter-cli", "hcloud", "aws-cli", "cloudflare-cf", "wrangler", "tailscale", "visidata",
@@ -50,7 +50,7 @@ func TestLoadDefault(t *testing.T) {
 		count int
 	}{
 		{"harnesses", 1, "CODING HARNESSES", 9},
-		{"ai-tuis", 2, "AI TUIS & PERSONAL TOOLS", 6},
+		{"ai-tuis", 2, "AI TUIS & PERSONAL TOOLS", 7},
 		{"terminal", 3, "TERMINAL & SESSION MANAGEMENT", 22},
 		{"utilities", 4, "AGENT & CLI UTILITIES", 13},
 		{"runtimes", 5, "RUNTIMES", 2},
@@ -66,8 +66,8 @@ func TestLoadDefault(t *testing.T) {
 	}
 
 	profiles := map[string]int{
-		"desktop":   50,
-		"server":    40,
+		"desktop":   51,
+		"server":    41,
 		"harnesses": 9,
 		"minimal":   10,
 	}
@@ -82,11 +82,11 @@ func TestLoadDefault(t *testing.T) {
 		}
 	}
 
-	if got := len(cat.Profiles[0].Tools); got != 50 {
-		t.Fatalf("desktop profile has %d tools, want 50", got)
+	if got := len(cat.Profiles[0].Tools); got != 51 {
+		t.Fatalf("desktop profile has %d tools, want 51", got)
 	}
-	if got := len(cat.Profiles[1].Tools); got != 40 {
-		t.Fatalf("server profile has %d tools, want 40", got)
+	if got := len(cat.Profiles[1].Tools); got != 41 {
+		t.Fatalf("server profile has %d tools, want 41", got)
 	}
 	if got := len(cat.Profiles[2].Tools); got != 9 {
 		t.Fatalf("harnesses profile has %d tools, want 9", got)
@@ -148,6 +148,8 @@ func TestLoadDefault(t *testing.T) {
 	assertTool(t, cat, "trailmark", "Trailmark", "trailmark", "ai-tuis", domain.BackendMiseUbi, "juanrubio/trailmark")
 	assertTool(t, cat, "quotary", "Quotary", "quotary", "ai-tuis", domain.BackendMiseUbi, "juanrubio/quotary")
 	assertTool(t, cat, "openusage", "OpenUsage", "openusage", "ai-tuis", domain.BackendMiseGitHub, "janekbaraniewski/openusage")
+	assertTool(t, cat, "synth-city", "Albiex Synth City TUI", "synth", "ai-tuis", domain.BackendMiseGitHub,
+		`albiexai/synth-city[asset_pattern=synth-{darwin_os}-{amd64_arch},bin=synth]`)
 	assertTool(t, cat, "tmux", "tmux", "tmux", "terminal", domain.BackendAPT, "tmux")
 	assertTool(t, cat, "browser-use", "browser-use", "browser-use", "utilities", domain.BackendUV, "browser-use")
 
@@ -198,7 +200,7 @@ func TestLoadDefault(t *testing.T) {
 	}
 }
 
-// Recorded --version output of the personal ubi tools, so a catalog
+// Recorded --version output of the personal tools, so a catalog
 // version_regex drift against the real binaries fails here.
 func TestPersonalToolsVersionRegex(t *testing.T) {
 	cat, err := catalog.LoadDefault()
@@ -206,9 +208,10 @@ func TestPersonalToolsVersionRegex(t *testing.T) {
 		t.Fatal(err)
 	}
 	samples := map[string]string{
-		"boardwalk": "boardwalk version v0.6.0",
-		"trailmark": "trailmark version 0.7.1",
-		"quotary":   "quotary version 0.5.0",
+		"boardwalk":  "boardwalk version v0.6.0",
+		"trailmark":  "trailmark version 0.7.1",
+		"quotary":    "quotary version 0.5.0",
+		"synth-city": "synth 4.5.0",
 	}
 	for id, output := range samples {
 		tool, ok := cat.ToolByID(id)
@@ -285,8 +288,8 @@ tools = ["tmux", "gh", "claude-code", "codex", "openclaw", "boardwalk", "ripgrep
 		t.Fatal(err)
 	}
 
-	if len(cat.Tools) != 53 {
-		t.Fatalf("tools = %d, want 53", len(cat.Tools))
+	if len(cat.Tools) != 54 {
+		t.Fatalf("tools = %d, want 54", len(cat.Tools))
 	}
 	if len(cat.Categories) != 5 {
 		t.Fatalf("categories = %d, want 5", len(cat.Categories))
@@ -393,8 +396,8 @@ disabled = true
 	if _, ok := cat.ToolByID("btop"); ok {
 		t.Fatal("disabled btop should not be active")
 	}
-	if len(cat.Tools) != 51 {
-		t.Fatalf("tools = %d, want 51", len(cat.Tools))
+	if len(cat.Tools) != 52 {
+		t.Fatalf("tools = %d, want 52", len(cat.Tools))
 	}
 
 	for _, profileID := range []string{"desktop", "server"} {
@@ -675,8 +678,8 @@ func TestLoadFromEmptyBytes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cat.Tools) != 52 {
-		t.Fatalf("tools = %d, want 52", len(cat.Tools))
+	if len(cat.Tools) != 53 {
+		t.Fatalf("tools = %d, want 53", len(cat.Tools))
 	}
 }
 
@@ -688,8 +691,8 @@ func TestLoadUsesDefaultUserCatalogWhenPresent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cat.Tools) != 52 {
-		t.Fatalf("tools without user catalog = %d, want 52", len(cat.Tools))
+	if len(cat.Tools) != 53 {
+		t.Fatalf("tools without user catalog = %d, want 53", len(cat.Tools))
 	}
 
 	dir := filepath.Join(home, ".config", "outfitter")

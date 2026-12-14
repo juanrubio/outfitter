@@ -271,6 +271,9 @@ func DefaultInstallCommand(t Tool) string {
 
 // DefaultUpdateCommand synthesizes the canonical update command for a backend.
 func DefaultUpdateCommand(t Tool) string {
+	if t.IsSynthCity() {
+		return "mise --cd / upgrade " + ShellQuotePath(miseSpec(t))
+	}
 	if t.RequiresGlobalMiseOwnership() {
 		return "mise upgrade --global " + miseSpec(t)
 	}

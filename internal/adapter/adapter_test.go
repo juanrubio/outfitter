@@ -106,6 +106,15 @@ func TestMiseCommandsAcrossBackendsAndActions(t *testing.T) {
 			commands: []string{"mise use --global github:jdx/mise@latest"},
 		},
 		{
+			name: "Synth City update runs outside the project config",
+			tool: domain.Tool{
+				ID: "synth-city", Binary: "synth", Backend: domain.BackendMiseGitHub,
+				Package: "albiexai/synth-city[asset_pattern=synth-{darwin_os}-{amd64_arch},bin=synth]",
+			},
+			action:   domain.ActionUpdate,
+			commands: []string{"mise --cd / upgrade github:albiexai/synth-city[asset_pattern=synth-{darwin_os}-{amd64_arch},bin=synth]"},
+		},
+		{
 			name: "github registry short name install",
 			tool: domain.Tool{
 				ID: "broot", Binary: "broot", Backend: domain.BackendMiseGitHub,

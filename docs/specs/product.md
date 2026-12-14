@@ -86,7 +86,7 @@ When Outfitter starts and detects that `mise` is not on `PATH` (and not at `~/.l
 
 ## 4. Built-In Opinionated Catalog
 
-Outfitter ships with 50 curated tools across 4 categories and 4 preset profiles. The embedded source of truth is `internal/catalog/default_catalog.toml`. Use `outfitter catalog show` for the effective counts and `outfitter catalog export` to print the catalog.
+Outfitter ships with 53 curated tools across 5 categories and 4 preset profiles. The embedded source of truth is `internal/catalog/default_catalog.toml`. Use `outfitter catalog show` for the effective counts and `outfitter catalog export` to print the catalog.
 
 ### Category 1: Coding Harnesses (`harnesses`)
 | ID | Name | Binary | Backend | Default Profiles | Description |
@@ -109,6 +109,7 @@ Outfitter ships with 50 curated tools across 4 categories and 4 preset profiles.
 | `quotary` | Quotary | `quotary` | `mise:ubi` (`juanrubio/quotary`) | `desktop` | Go terminal dashboard for AI subscription capacity, reset times, and token history. |
 | `codexbar` | CodexBar CLI | `codexbar` | `vendor` (`steipete/CodexBar`) | `desktop` | Provider allowance and usage reader CLI used as the backend for Quotary. |
 | `mercadona-cli` | mercadona-cli | `mercadona` | `mise:npm` (`juanrubio/mercadona-cli`) | `desktop`, `server` | Agent-friendly CLI (--json) for Mercadona carts, orders, and checkout flows. |
+| `synth-city` | Albiex Synth City TUI | `synth` | `mise:github` (`albiexai/synth-city`) | `desktop`, `server` | Terminal client for viewing Synth City factories and agent teams. |
 
 ### Category 3: Terminal & Session Management (`terminal`)
 | ID | Name | Binary | Backend | Default Profiles | Description |
