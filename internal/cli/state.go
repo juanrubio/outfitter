@@ -21,6 +21,7 @@ type statusEntry struct {
 	Outdated         bool               `json:"outdated"`
 	BinaryPath       string             `json:"binary_path"`
 	Provenance       domain.Provenance  `json:"provenance"`
+	Notice           string             `json:"notice,omitempty"`
 }
 
 func (opts *options) loadCatalog() (*catalog.Catalog, error) {
@@ -110,6 +111,9 @@ func (opts *options) mergeCachedUpstream(states map[string]domain.ToolState) map
 		if state.CheckStatus == domain.StatusUnknown && cached.CheckStatus != domain.StatusUnknown {
 			state.CheckStatus = cached.CheckStatus
 		}
+		if state.Notice == "" && cached.InstalledVersion == state.InstalledVersion {
+			state.Notice = cached.Notice
+		}
 		merged[id] = state
 	}
 	return merged
@@ -163,6 +167,7 @@ func statusEntries(cat *catalog.Catalog, states map[string]domain.ToolState) []s
 			Outdated:         state.IsOutdated(),
 			BinaryPath:       state.BinaryPath,
 			Provenance:       state.Provenance,
+			Notice:           state.Notice,
 		})
 	}
 	return entries

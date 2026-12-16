@@ -592,6 +592,12 @@ func (m *Model) inspectorBox(tool domain.Tool, width, height int) []string {
 		})
 	}
 
+	if state.Notice != "" {
+		for _, line := range wrapText(splitLongWords(state.Notice, innerWidth), innerWidth) {
+			content = append(content, []span{{text: line, token: "low"}})
+		}
+	}
+
 	if state.ShadowedBy != "" {
 		content = append(content,
 			[]span{{text: truncateDisplay("⚠ Shadowed by "+state.ShadowedBy+" ("+state.ShadowVersion+")", innerWidth), token: "low"}},
@@ -851,6 +857,21 @@ func spansWidth(spans []span) int {
 		width += displayWidth(item.text)
 	}
 	return width
+}
+
+// splitLongWords breaks words wider than width, such as URLs, so wrapping
+// shows them whole instead of truncating them.
+func splitLongWords(text string, width int) string {
+	words := strings.Fields(text)
+	for index, word := range words {
+		runes := []rune(word)
+		var parts []string
+		for width > 0 && len(runes) > width {
+			parts, runes = append(parts, string(runes[:width])), runes[width:]
+		}
+		words[index] = strings.Join(append(parts, string(runes)), " ")
+	}
+	return strings.Join(words, " ")
 }
 
 func wrapText(text string, width int) []string {

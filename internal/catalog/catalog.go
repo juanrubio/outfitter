@@ -340,6 +340,8 @@ type userTool struct {
 	Runtime      *bool     `json:"runtime"`
 
 	VersionRequest *string `json:"version_request"`
+	UpstreamRepo   *string `json:"upstream_repo"`
+	UpstreamDocs   *string `json:"upstream_docs"`
 }
 
 type userProfile struct {
@@ -605,6 +607,12 @@ func applyOptionalFields(tool *domain.Tool, raw userTool) {
 	if raw.VersionRequest != nil && strings.TrimSpace(*raw.VersionRequest) != "" {
 		tool.VersionRequest = strings.TrimSpace(*raw.VersionRequest)
 	}
+	if raw.UpstreamRepo != nil {
+		tool.UpstreamRepo = strings.TrimSpace(*raw.UpstreamRepo)
+	}
+	if raw.UpstreamDocs != nil {
+		tool.UpstreamDocs = strings.TrimSpace(*raw.UpstreamDocs)
+	}
 }
 
 func finalizeToolCommands(tool *domain.Tool, raw userTool, recompute, isNew bool) {
@@ -749,6 +757,7 @@ func finalizeCatalog(cat *Catalog) error {
 			tool.CategoryID = "utilities"
 		}
 		ensureCategory(cat, tool.CategoryID)
+		tool = rewriteUbi(tool)
 		active = append(active, tool)
 	}
 	cat.Tools = active

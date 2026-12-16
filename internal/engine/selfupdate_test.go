@@ -276,7 +276,8 @@ func TestSelfUpdaterMiseManagedUpdate(t *testing.T) {
 	if !result.Updated || result.State.InstallKind != SelfInstallMise {
 		t.Fatalf("mise result = %#v", result)
 	}
-	if !runner.called("/fake/mise", "use", "--global", "ubi:juanrubio/outfitter[exe=outfitter]@0.6.0") {
+	if !runner.called("/fake/mise", "use", "--global", "github:juanrubio/outfitter@0.6.0") ||
+		!runner.called("/fake/mise", "unuse", "--global", "ubi:juanrubio/outfitter") {
 		t.Fatalf("runner calls = %#v", runner.callsSnapshot())
 	}
 	if downloads.Load() != 0 {

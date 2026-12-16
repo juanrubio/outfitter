@@ -55,6 +55,7 @@ type Inspector struct {
 	ReadLink           func(string) (string, error)
 	ReadFile           func(string) ([]byte, error)
 	Stat               func(string) (os.FileInfo, error)
+	Getenv             func(string) string
 	HomeDir            string
 	HTTPClient         *http.Client
 	GitHubAPIBaseURL   string
@@ -108,6 +109,9 @@ func (i *Inspector) withDefaults() *Inspector {
 	if copy.Stat == nil {
 		copy.Stat = os.Stat
 	}
+	if copy.Getenv == nil {
+		copy.Getenv = os.Getenv
+	}
 	if copy.HomeDir == "" {
 		if home, err := os.UserHomeDir(); err == nil {
 			copy.HomeDir = home
@@ -146,6 +150,7 @@ func (i *Inspector) InspectLocal(ctx context.Context, cat *catalog.Catalog) map[
 		installedByMise = i.readMiseInventory(ctx, misePath, false)
 	}
 
+	legacy := i.readLegacyUbi()
 	var global map[string]miseInstalled
 	for _, tool := range cat.Tools {
 		if miseFound && tool.RequiresGlobalMiseOwnership() {
@@ -160,7 +165,11 @@ func (i *Inspector) InspectLocal(ctx context.Context, cat *catalog.Catalog) map[
 			states[tool.ID] = state
 			continue
 		}
-		states[tool.ID] = i.inspectTool(ctx, tool, installedByMise)
+		state := i.inspectTool(ctx, tool, installedByMise)
+		if miseFound {
+			state = i.applyLegacyUbi(ctx, tool, state, legacy)
+		}
+		states[tool.ID] = state
 	}
 	return states
 }
@@ -729,6 +738,10 @@ func (i *Inspector) applyUpstream(
 		}
 	}
 	latest, err := i.latestVersion(ctx, tool, misePath, miseFound, token)
+	state.Notice = ""
+	if err == nil {
+		state.Notice = i.aptUpstreamNotice(ctx, tool, state, latest, token)
+	}
 	switch {
 	case err == nil && latest != "":
 		normalized := NormalizeVersion(latest)

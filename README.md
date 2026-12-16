@@ -4,7 +4,7 @@
 
 Outfitter lets you bootstrap, inspect, select, and bulk-update the command-line coding agents, personal AI TUIs, and terminal tools you rely on for AI-assisted software development on Debian and Ubuntu Linux — all from your shell, at keyboard speed.
 
-It wraps [`mise`](https://mise.jdx.dev) (managing `aqua`, `ubi`, GitHub Releases, `npm`, and `uv` tools plus isolated Node and Python runtimes) alongside thin adapters for Debian/Ubuntu `apt` packages, local Go source builds, and self-updating vendor harnesses (`claude`, `muse`, `agy`, `opencode`, `codexbar`).
+It wraps [`mise`](https://mise.jdx.dev) (managing `aqua`, GitHub Releases, `npm`, and `uv` tools plus isolated Node and Python runtimes) alongside thin adapters for Debian/Ubuntu `apt` packages, local Go source builds, and self-updating vendor harnesses (`claude`, `muse`, `agy`, `opencode`, `codexbar`).
 
 ![Outfitter in action: browsing the AI tool catalog, switching categories and profiles, queuing updates, reviewing the dry-run execution plan, and applying changes](docs/media/showcase.gif)
 
@@ -21,6 +21,15 @@ Prefer building from source? With Go installed: `go build -o outfitter ./cmd/out
 These commands produce a `dev` build. Install a tagged release binary to enable self-update checks.
 
 Outfitter also watches its own releases. When a newer version is available, the TUI shows an update line and `outfitter check` reports it separately from catalog tools. Press `O` in the TUI or run `outfitter self-update` to confirm and install it; mise-managed copies update through `mise`, while standalone binaries are downloaded, SHA-256-verified, and atomically replaced. Restart Outfitter afterward to run the new version.
+
+### Upgrading from a `ubi:` install
+
+mise 2026.12 removed the `ubi` backend. Catalog tools installed that way show up as updates and migrate when updated. If Outfitter itself was installed with `ubi:`, move it once by hand:
+
+```sh
+mise use --global github:juanrubio/outfitter@latest
+mise unuse --global ubi:juanrubio/outfitter
+```
 
 ## Quick start
 
@@ -109,7 +118,7 @@ id = "ttyd"
 name = "ttyd"
 category = "terminal"
 binary = "ttyd"
-backend = "mise:ubi"
+backend = "mise:github"
 package = "tsl0922/ttyd"
 profiles = ["desktop", "server"]
 description = "Share terminal sessions over the web"

@@ -17,7 +17,7 @@ An AI development environment today spans incompatible installation channels: co
 
 Outfitter provides:
 1. **A curated, extensible catalog** organized into four categories (**Coding Harnesses**, **AI TUIs & Personal Tools**, **Terminal & Session Management**, and **Agent & CLI Utilities**) with built-in selection profiles (**Full Desktop**, **Headless Server / VPS**, **Harnesses Only**, **Minimal**).
-2. **A `mise`-backed installation engine** that auto-bootstraps `mise` into `~/.local/bin/mise` (with SHA-256 verification) when missing, using `mise` to manage GitHub releases (`aqua:` / `ubi:`), NPM global CLIs (`npm:`), Python tool environments (`pipx:` / `uv`), and language runtimes—so Node-based harnesses like `codex` and `pi` never disappear when switching project Node versions.
+2. **A `mise`-backed installation engine** that auto-bootstraps `mise` into `~/.local/bin/mise` (with SHA-256 verification) when missing, using `mise` to manage GitHub releases (`aqua:` / `github:`), NPM global CLIs (`npm:`), Python tool environments (`pipx:` / `uv`), and language runtimes—so Node-based harnesses like `codex` and `pi` never disappear when switching project Node versions.
 3. **Thin, explicit adapters** for the two places `mise` does not cover: Debian/Ubuntu `apt` packages (`tmux`, `gh`, `btop`) and self-managing vendor installers (`claude`, `muse`, `agy`, `opencode`).
 4. **A two-phase Plan & Apply workflow**: select or deselect tools visually in the TUI, mark outdated tools for upgrade, inspect the exact commands that will run in a dry-run execution plan, and execute them with live per-tool progress and logs.
 
@@ -69,12 +69,16 @@ When Outfitter starts and detects that `mise` is not on `PATH` (and not at `~/.l
 | Backend Type | Identifier | How Install Works | How Update Works | How Uninstall Works |
 | :--- | :--- | :--- | :--- | :--- |
 | **Mise Registry / Aqua** | `mise:aqua` | `mise use --global aqua:<pkg>@latest` | `mise upgrade <pkg>` | `mise unuse --global <pkg>` |
-| **Mise GitHub Release** | `mise:ubi` / `mise:github` | `mise use --global ubi:<owner>/<repo>@latest` | `mise upgrade <pkg>` | `mise unuse --global <pkg>` |
+| **Mise GitHub Release** | `mise:github` (`mise:ubi` is accepted as an alias) | `mise use --global github:<owner>/<repo>@latest` | `mise upgrade <pkg>` | `mise unuse --global <pkg>` |
 | **Mise NPM Global** | `mise:npm` | `mise use --global npm:<pkg>@latest` | `mise upgrade npm:<pkg>` | `mise unuse --global npm:<pkg>` |
 | **Mise Python (`uv`)** | `mise:pipx` / `uv` | `uv tool install <pkg>` (via `mise x uv --`) | `uv tool upgrade <pkg>` | `uv tool uninstall <pkg>` |
 | **Debian / Ubuntu APT** | `apt` | `sudo apt-get install -y <pkg>` (with optional repo keyring setup for `gh`) | `sudo apt-get install --only-upgrade -y <pkg>` | `sudo apt-get remove -y <pkg>` |
 | **Vendor Native** | `vendor` | Runs a vendor installer or downloads the official bundle (`claude`, `muse`, `agy`, `opencode`, `codexbar`) | Runs the native updater, re-runs the installer, or replaces the bundle | Removes the vendor-managed executable and related installation files |
 | **Local Source Build** | `source` | Fallback for unreleased local repos (e.g., `quotary`): runs `go build` in configured `source_dir` and installs to `~/.local/bin` | Rebuilds from `source_dir` HEAD | Removes `~/.local/bin/<bin>` |
+
+mise 2026.12 removed the `ubi` backend. A `ubi:` entry left in the global mise config is reported as an available update; updating installs the `github:` replacement first and removes the old entry only after that succeeds.
+
+An `apt` tool may declare `upstream_repo` and `upstream_docs`. `apt` still decides what an update installs; when the project's latest release is ahead of the apt candidate, `check`, `status --json`, and the TUI details pane say so and link the instructions. Outfitter never edits package sources. The built-in `gh` entry uses this.
 
 ### 3.3 Handling Special Cases
 - **`sudo` and interactive terminals:** Any plan containing `apt` actions clearly badges those steps with `[sudo]`. Before starting batch execution, Outfitter runs `sudo -v` via `tea.ExecProcess` (temporarily releasing the alt-screen if a password prompt is required) so background execution never hangs on a hidden stdin prompt.
@@ -104,9 +108,9 @@ Outfitter ships with 53 curated tools across 5 categories and 4 preset profiles.
 ### Category 2: AI TUIs & Personal Tools (`ai-tuis`)
 | ID | Name | Binary | Backend | Default Profiles | Description |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `boardwalk` | Boardwalk | `boardwalk` | `mise:ubi` (`juanrubio/boardwalk`) | `desktop`, `server`, `minimal` | Your GitHub Projects v2 boards in the terminal, powered by gh auth. |
-| `trailmark` | Trailmark | `trailmark` | `mise:ubi` (`juanrubio/trailmark`) | `desktop`, `server`, `minimal` | Local keyboard-first TUI for browsing coding-agent sessions and saved memories. |
-| `quotary` | Quotary | `quotary` | `mise:ubi` (`juanrubio/quotary`) | `desktop` | Go terminal dashboard for AI subscription capacity, reset times, and token history. |
+| `boardwalk` | Boardwalk | `boardwalk` | `mise:github` (`juanrubio/boardwalk`) | `desktop`, `server`, `minimal` | Your GitHub Projects v2 boards in the terminal, powered by gh auth. |
+| `trailmark` | Trailmark | `trailmark` | `mise:github` (`juanrubio/trailmark`) | `desktop`, `server`, `minimal` | Local keyboard-first TUI for browsing coding-agent sessions and saved memories. |
+| `quotary` | Quotary | `quotary` | `mise:github` (`juanrubio/quotary`) | `desktop` | Go terminal dashboard for AI subscription capacity, reset times, and token history. |
 | `codexbar` | CodexBar CLI | `codexbar` | `vendor` (`steipete/CodexBar`) | `desktop` | Provider allowance and usage reader CLI used as the backend for Quotary. |
 | `mercadona-cli` | mercadona-cli | `mercadona` | `mise:npm` (`juanrubio/mercadona-cli`) | `desktop`, `server` | Agent-friendly CLI (--json) for Mercadona carts, orders, and checkout flows. |
 | `synth-city` | Albiex Synth City TUI | `synth` | `mise:github` (`albiexai/synth-city`) | `desktop`, `server` | Terminal client for viewing Synth City factories and agent teams. |
@@ -116,7 +120,7 @@ Outfitter ships with 53 curated tools across 5 categories and 4 preset profiles.
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `tmux` | tmux | `tmux` | `apt` (`tmux`) | `desktop`, `server`, `minimal` | Terminal multiplexer for persistent local and remote coding-agent sessions. |
 | `byobu` | Byobu | `byobu` | `apt` (`byobu`) | `desktop`, `server` | Text-based window manager and terminal multiplexer wrapper for tmux. |
-| `hive` | Hive | `hive` | `mise:ubi` (`mdipanjan/hive`) | `desktop`, `server` | Lightweight Bubble Tea TUI for managing and switching tmux sessions. |
+| `hive` | Hive | `hive` | `mise:github` (`mdipanjan/hive`) | `desktop`, `server` | Lightweight Bubble Tea TUI for managing and switching tmux sessions. |
 | `herdr` | Herdr | `herdr` | `mise:aqua` (`herdrdev/herdr`) | `desktop`, `server` | Detachable terminal session runtime where coding agents live: split panes, walk away, reattach. |
 | `gh` | GitHub CLI | `gh` | `apt` (`gh`) | `desktop`, `server`, `minimal` | GitHub official CLI; provides zero-storage OAuth tokens for Boardwalk and Outfitter. |
 | `gh-dash` | gh-dash | `gh-dash` | `mise:aqua` (`dlvhdr/gh-dash`) | `desktop`, `server` | GitHub dashboard TUI for pull requests and issues, built as a GitHub CLI companion. |
@@ -145,7 +149,7 @@ Outfitter ships with 53 curated tools across 5 categories and 4 preset profiles.
 | `mcporter` | MCPorter | `mcporter` | `mise:npm` (`mcporter`) | `desktop` | CLI utility for inspecting, testing, and managing MCP server configurations. |
 | `oracle` | Oracle | `oracle` | `mise:npm` (`@steipete/oracle`) | `desktop` | Second-opinion architectural review CLI for coding agents. |
 | `summarize` | Summarize | `summarize` | `mise:npm` (`@steipete/summarize`) | `desktop` | Fast URL, article, and transcript summarizer CLI for agent pipelines. |
-| `wacli` | wacli | `wacli` | `mise:ubi` (`steipete/wacli`) | `desktop`, `server` | WhatsApp CLI bridge used by OpenClaw personal agents. |
+| `wacli` | wacli | `wacli` | `mise:github` (`steipete/wacli`) | `desktop`, `server` | WhatsApp CLI bridge used by OpenClaw personal agents. |
 | `twitter-cli` | Twitter CLI | `twitter` | `uv` (`twitter-cli`) | `desktop`, `server` | Twitter/X CLI for feed, bookmarks, and user timelines in the terminal. |
 | `hcloud` | Hetzner Cloud CLI | `hcloud` | `mise:aqua` (`hetznercloud/cli`) | `desktop`, `server` | Official Hetzner Cloud CLI for managing remote VPS agent instances. |
 | `aws-cli` | AWS CLI | `aws` | `mise:aqua` (`aws/aws-cli`) | `desktop`, `server` | Official Amazon Web Services CLI v2 for managing AWS accounts and resources. |
@@ -175,7 +179,7 @@ name = "Workstation"   # optional
 
 1. Outfitter loads its embedded default catalog first.
 2. If `~/.config/outfitter/catalog.toml` exists, Outfitter merges it by tool `id`:
-   - Matching `id`: overrides any specified fields (e.g., pinning a `version`, changing `backend` from `mise:ubi` to `source`, or adding it to a profile). Setting `disabled = true` hides a built-in tool.
+   - Matching `id`: overrides any specified fields (e.g., pinning a `version`, changing `backend` from `mise:github` to `source`, or adding it to a profile). Setting `disabled = true` hides a built-in tool.
    - New `id`: appends the user's custom tool to the specified `category` (inferred when undeclared, `utilities` by default).
 **Runtimes.** `node` and `uv` are built-in catalog tools in the `runtimes` category (number 5) marked `runtime = true`, with `backend = "mise:github"`, bare packages `node`/`uv`, and a `version_request` (`lts` for Node, `latest` for uv). `version_request` selects the mise request used by install commands and by the upstream lookup (`mise latest node@lts`), so a Node LTS pin is never compared against a newer non-LTS major. Runtimes are managed only through the global mise request: a Node from nvm, apt, or another manager is reported as unmanaged and its update and removal are blocked. Runtimes never belong to profiles, `runtime = true` is reserved for the IDs `node` and `uv` (catalogs that set it elsewhere, or list a runtime in a profile, fail validation), and removing a runtime is blocked while any installed `mise:npm` tool (node) or `uv` tool (uv) depends on it. Replacement catalogs without `node`/`uv` still get the `node@lts`/`uv@latest` prerequisites installed before dependent tools.
 
@@ -216,7 +220,7 @@ id = "ttyd"
 name = "ttyd"
 category = "terminal"
 binary = "ttyd"
-backend = "mise:ubi"
+backend = "mise:github"
 package = "tsl0922/ttyd"
 version_args = ["--version"]
 version_regex = 'ttyd version ([0-9.]+)'
@@ -270,7 +274,7 @@ Outfitter is not a catalog tool. A dedicated self-state compares the running bin
 - `status` displays the cached self-update notice without network I/O. Its `--json` output remains the catalog entries array for compatibility.
 - `check` forces a self-check alongside tool upstream checks and reports Outfitter separately; `--json` adds a `self` object while tool `updates` and `outdated_count` remain catalog-only.
 - `self-update --check` reports only; `--dry-run` shows the provenance-specific method; a confirmed update requires an interactive confirmation or `--yes` (JSON execution also requires `--yes`).
-- Mise-managed binaries update with `mise use --global ubi:juanrubio/outfitter[exe=outfitter]@<latest>` and are verified through `mise which`. Writable standalone Linux/macOS `amd64`/`arm64` binaries download the matching release asset and `SHA256SUMS`, verify the digest and downloaded `--version`, keep a `<binary>.previous` backup, atomically replace the resolved binary, verify it again, and roll back on verification failure.
+- Mise-managed binaries update with `mise use --global github:juanrubio/outfitter@<latest>` (removing any legacy `ubi:` entry) and are verified through `mise which`. Writable standalone Linux/macOS `amd64`/`arm64` binaries download the matching release asset and `SHA256SUMS`, verify the digest and downloaded `--version`, keep a `<binary>.previous` backup, atomically replace the resolved binary, verify it again, and roll back on verification failure.
 - Read-only/system locations, unsupported platforms, and development builds are report-only with a manual-download hint. A successful update always requires restarting Outfitter; the running process keeps the old version and catalog.
 
 ### Exit Codes

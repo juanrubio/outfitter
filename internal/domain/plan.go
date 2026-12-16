@@ -42,6 +42,8 @@ type PlanStep struct {
 	// Adapters must fail blocked steps with this reason instead of
 	// executing anything.
 	Blocked string `json:"blocked,omitempty"`
+	// LegacySpec is the removed-backend mise entry this step must clean up.
+	LegacySpec string `json:"legacy_spec,omitempty"`
 }
 
 // RemovalNeedsSudo reports whether deleting path requires elevated
@@ -466,8 +468,22 @@ func BuildActionPlan(
 				step.StrayBinaryPath = strayBinaryPath(tool, state)
 				step.StrayRemoval = state.RemovalCommand
 			}
+			if state.LegacySpec != "" {
+				step.Migrate = true
+				step.LegacySpec = state.LegacySpec
+				if step.Tool.VersionRequest == "" {
+					step.Tool.VersionRequest = state.LegacyRequest
+				}
+				// Show what will run: the configured command says "latest"
+				// even when the legacy entry pinned a version.
+				if pin := step.Tool.Request(); pin != "latest" {
+					step.ToVersion = pin
+				}
+				step.Command = DefaultInstallCommand(step.Tool) + " && mise unuse --global " + state.LegacySpec
+			}
 			updates = append(updates, step)
 		case ActionRemove:
+			step.LegacySpec = state.LegacySpec
 			step.FromVersion = state.InstalledVersion
 			step.Command = tool.RemoveCommand()
 			if !state.ManagedByBackend(tool.Backend) {

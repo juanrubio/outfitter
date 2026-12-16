@@ -144,9 +144,9 @@ func TestLoadDefault(t *testing.T) {
 	assertTool(t, cat, "codex", "OpenAI Codex CLI", "codex", "harnesses", domain.BackendMiseNPM, "@openai/codex")
 	assertTool(t, cat, "antigravity-cli", "Antigravity CLI", "agy", "harnesses", domain.BackendVendor, "google-antigravity/antigravity-cli")
 	assertTool(t, cat, "omp", "Oh My Pi", "omp", "harnesses", domain.BackendMiseGitHub, "can1357/oh-my-pi")
-	assertTool(t, cat, "boardwalk", "Boardwalk", "boardwalk", "ai-tuis", domain.BackendMiseUbi, "juanrubio/boardwalk")
-	assertTool(t, cat, "trailmark", "Trailmark", "trailmark", "ai-tuis", domain.BackendMiseUbi, "juanrubio/trailmark")
-	assertTool(t, cat, "quotary", "Quotary", "quotary", "ai-tuis", domain.BackendMiseUbi, "juanrubio/quotary")
+	assertTool(t, cat, "boardwalk", "Boardwalk", "boardwalk", "ai-tuis", domain.BackendMiseGitHub, "juanrubio/boardwalk")
+	assertTool(t, cat, "trailmark", "Trailmark", "trailmark", "ai-tuis", domain.BackendMiseGitHub, "juanrubio/trailmark")
+	assertTool(t, cat, "quotary", "Quotary", "quotary", "ai-tuis", domain.BackendMiseGitHub, "juanrubio/quotary")
 	assertTool(t, cat, "openusage", "OpenUsage", "openusage", "ai-tuis", domain.BackendMiseGitHub, "janekbaraniewski/openusage")
 	assertTool(t, cat, "synth-city", "Albiex Synth City TUI", "synth", "ai-tuis", domain.BackendMiseGitHub,
 		`albiexai/synth-city[asset_pattern=synth-{darwin_os}-{amd64_arch},bin=synth]`)
@@ -154,7 +154,7 @@ func TestLoadDefault(t *testing.T) {
 	assertTool(t, cat, "browser-use", "browser-use", "browser-use", "utilities", domain.BackendUV, "browser-use")
 
 	quotary, _ := cat.ToolByID("quotary")
-	if quotary.InstallCmd != "mise use --global ubi:juanrubio/quotary[exe=quotary]@latest" {
+	if quotary.InstallCmd != "mise use --global github:juanrubio/quotary@latest" {
 		t.Fatalf("quotary install command = %q", quotary.InstallCmd)
 	}
 	if !contains(quotary.Profiles, "desktop") {
@@ -162,7 +162,7 @@ func TestLoadDefault(t *testing.T) {
 	}
 
 	trailmark, _ := cat.ToolByID("trailmark")
-	if trailmark.InstallCmd != "mise use --global ubi:juanrubio/trailmark[exe=trailmark]@latest" {
+	if trailmark.InstallCmd != "mise use --global github:juanrubio/trailmark@latest" {
 		t.Fatalf("trailmark install command = %q", trailmark.InstallCmd)
 	}
 	for _, profile := range []string{"desktop", "server", "minimal"} {
@@ -328,16 +328,16 @@ tools = ["tmux", "gh", "claude-code", "codex", "openclaw", "boardwalk", "ripgrep
 	if ttyd.Name != "ttyd" || ttyd.Binary != "ttyd" || ttyd.CategoryID != "terminal" {
 		t.Fatalf("ttyd fields = %#v", ttyd)
 	}
-	if ttyd.Backend != domain.BackendMiseUbi || ttyd.Package != "tsl0922/ttyd" {
+	if ttyd.Backend != domain.BackendMiseGitHub || ttyd.Package != "tsl0922/ttyd" {
 		t.Fatalf("ttyd backend/package = %q/%q", ttyd.Backend, ttyd.Package)
 	}
-	if ttyd.InstallCmd != "mise use --global ubi:tsl0922/ttyd@latest" {
+	if ttyd.InstallCmd != "mise use --global github:tsl0922/ttyd@latest" {
 		t.Fatalf("ttyd install command = %q", ttyd.InstallCmd)
 	}
-	if ttyd.UpdateCmd != "mise upgrade ubi:tsl0922/ttyd" {
+	if ttyd.UpdateCmd != "mise upgrade github:tsl0922/ttyd" {
 		t.Fatalf("ttyd update command = %q", ttyd.UpdateCmd)
 	}
-	if ttyd.RemoveCmd != "mise unuse --global ubi:tsl0922/ttyd" {
+	if ttyd.RemoveCmd != "mise unuse --global github:tsl0922/ttyd" {
 		t.Fatalf("ttyd remove command = %q", ttyd.RemoveCmd)
 	}
 	if len(ttyd.VersionArgs) != 1 || ttyd.VersionArgs[0] != "--version" {

@@ -47,7 +47,7 @@ self_update_check = true
 # num = 1
 # title = "TERMINAL"
 
-# Example tool (uncomment and adapt). Backends: mise:aqua, mise:ubi,
+# Example tool (uncomment and adapt). Backends: mise:aqua, mise:github,
 # mise:github, mise:npm, uv, apt, vendor, source. The mise, uv, and apt
 # backends require a package; install/update/remove commands are then
 # derived automatically. Vendor tools must set all three commands.
@@ -56,7 +56,7 @@ self_update_check = true
 # name = "ttyd"
 # binary = "ttyd"
 # category = "terminal"
-# backend = "mise:ubi"
+# backend = "mise:github"
 # package = "tsl0922/ttyd"
 # description = "Share terminal sessions over the web"
 # version_args = ["--version"]
@@ -108,7 +108,7 @@ mode = "extend"
 # name = "ttyd"
 # binary = "ttyd"
 # category = "terminal"
-# backend = "mise:ubi"
+# backend = "mise:github"
 # package = "tsl0922/ttyd"
 # description = "Share terminal sessions over the web"
 # profiles = ["desktop", "server"]

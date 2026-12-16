@@ -1865,6 +1865,9 @@ func (m *Model) startRefresh() tea.Cmd {
 			if cached, ok := initialCached[id]; ok && state.LatestVersion == "" && cached.LatestVersion != "" {
 				state.LatestVersion = cached.LatestVersion
 			}
+			if cached, ok := initialCached[id]; ok && cached.InstalledVersion == state.InstalledVersion {
+				state.Notice = cached.Notice
+			}
 			state.CheckStatus = domain.StatusChecking
 			localStates[id] = state
 		}

@@ -116,6 +116,14 @@ func newCheckCmd(opts *options) *cobra.Command {
 					}
 				}
 			}
+			for _, entry := range entries {
+				if entry.Notice == "" {
+					continue
+				}
+				if _, err := fmt.Fprintf(out, "Note: %s: %s\n", entry.ID, entry.Notice); err != nil {
+					return err
+				}
+			}
 			_, err = fmt.Fprintf(out, "%d up to date · %d outdated · %d not installed\n",
 				upToDate, len(updates), notInstalled)
 			return err

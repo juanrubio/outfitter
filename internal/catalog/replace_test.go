@@ -41,7 +41,7 @@ func TestReplaceMinimalToolNoProfiles(t *testing.T) {
 	if len(tool.VersionArgs) != 1 || tool.VersionArgs[0] != "--version" {
 		t.Fatalf("version args = %v", tool.VersionArgs)
 	}
-	if tool.InstallCmd != "mise use --global ubi:tsl0922/ttyd@latest" {
+	if tool.InstallCmd != "mise use --global github:tsl0922/ttyd@latest" {
 		t.Fatalf("install cmd = %q", tool.InstallCmd)
 	}
 	if cat.Settings != domain.DefaultSettings() {

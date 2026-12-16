@@ -64,6 +64,10 @@ func (a *Adapter) miseCommands(step domain.PlanStep) ([]CommandSpec, error) {
 		return nil, fmt.Errorf("tool %q: mise package name is empty", step.Tool.ID)
 	}
 
+	if step.LegacySpec != "" && step.Action == domain.ActionRemove {
+		specs = append(specs, miseSpecCommand(mise, "unuse", "--global", step.LegacySpec))
+	}
+
 	switch step.Action {
 	case domain.ActionInstall:
 		specs = append(specs, miseSpecCommand(mise, "use", "--global", spec+"@"+step.Tool.Request()))
@@ -73,6 +77,11 @@ func (a *Adapter) miseCommands(step domain.PlanStep) ([]CommandSpec, error) {
 		// "All tools are up to date" and changes nothing.
 		if step.Migrate {
 			specs = append(specs, miseSpecCommand(mise, "use", "--global", spec+"@"+step.Tool.Request()))
+			// Only after the replacement installed, so a failed download
+			// leaves the old entry in place.
+			if step.LegacySpec != "" {
+				specs = append(specs, miseSpecCommand(mise, "unuse", "--global", step.LegacySpec))
+			}
 		} else if step.Tool.IsSynthCity() {
 			specs = append(specs, miseSpecCommand(mise, "--cd", "/", "upgrade", spec))
 		} else if step.Tool.RequiresGlobalMiseOwnership() {

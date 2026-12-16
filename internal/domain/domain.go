@@ -134,6 +134,11 @@ type Tool struct {
 	// VersionRequest is the mise version request ("lts", "latest", "24").
 	// Empty means latest.
 	VersionRequest string `json:"version_request" toml:"version_request"`
+	// UpstreamRepo ("owner/repo") lets an apt tool be compared with the
+	// project's own releases, which the configured repositories may lag.
+	UpstreamRepo string `json:"upstream_repo,omitempty" toml:"upstream_repo"`
+	// UpstreamDocs links the official install instructions.
+	UpstreamDocs string `json:"upstream_docs,omitempty" toml:"upstream_docs"`
 }
 
 // Request returns the mise version request for the tool, defaulting to
@@ -197,6 +202,13 @@ type ToolState struct {
 	// for the installed binary (for example npm uninstall for an
 	// npm-global install). Empty means plain rm of BinaryPath.
 	RemovalCommand string `json:"removal_command,omitempty"`
+	// LegacySpec is a "ubi:owner/repo" entry still in the global mise config.
+	// mise 2026.12 removed that backend, so an update moves it to "github:".
+	LegacySpec string `json:"legacy_spec,omitempty"`
+	// LegacyRequest is the version that legacy entry asks for.
+	LegacyRequest string `json:"legacy_request,omitempty"`
+	// Notice is advice about something an update cannot fix.
+	Notice string `json:"notice,omitempty"`
 }
 
 // ShadowRemovalCommand returns the shell command that deletes the
@@ -255,7 +267,7 @@ func (s ToolState) IsOutdated() bool {
 	if s.InstalledVersion == "" || s.LatestVersion == "" {
 		return false
 	}
-	return CompareVersions(s.LatestVersion, s.InstalledVersion) > 0
+	return s.LegacySpec != "" || CompareVersions(s.LatestVersion, s.InstalledVersion) > 0
 }
 
 // CompareVersions compares two version strings. It returns >0 when left is

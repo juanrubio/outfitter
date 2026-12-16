@@ -30,7 +30,10 @@ const (
 	NoUpdateCheckEnv = "OUTFITTER_NO_UPDATE_CHECK"
 
 	selfReleaseURL = "https://github.com/juanrubio/outfitter/releases/latest"
-	selfMiseSpec   = "ubi:juanrubio/outfitter[exe=outfitter]"
+	selfMiseSpec   = "github:juanrubio/outfitter"
+	// selfLegacyMiseSpec is the entry earlier releases wrote; mise 2026.12
+	// removed that backend.
+	selfLegacyMiseSpec = "ubi:juanrubio/outfitter"
 )
 
 // ErrSelfUpdateUnsupported reports an installation Outfitter cannot safely
@@ -244,6 +247,7 @@ func (u *SelfUpdater) classifyInstall(original, resolved string) (SelfInstallKin
 func isMiseManagedPath(path string) bool {
 	slash := filepath.ToSlash(path)
 	return strings.Contains(slash, "mise/shims/") ||
+		strings.Contains(slash, "mise/installs/github-juanrubio-outfitter/") ||
 		strings.Contains(slash, "mise/installs/ubi-juanrubio-outfitter/") ||
 		strings.Contains(slash, "mise/installs/ubi/juanrubio/outfitter/")
 }
@@ -537,6 +541,10 @@ func (u *SelfUpdater) updateViaMise(ctx context.Context, state SelfState) error 
 	spec := selfMiseSpec + "@" + state.LatestVersion
 	if _, err := u.Runner.Run(ctx, misePath, "use", "--global", spec); err != nil {
 		return fmt.Errorf("update Outfitter with mise: %w", err)
+	}
+	// A no-op warning when there is no legacy entry.
+	if _, err := u.Runner.Run(ctx, misePath, "unuse", "--global", selfLegacyMiseSpec); err != nil {
+		return fmt.Errorf("remove legacy Outfitter mise entry: %w", err)
 	}
 	out, err := u.Runner.Run(ctx, misePath, "which", "outfitter")
 	if err != nil {
