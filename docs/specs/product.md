@@ -105,6 +105,8 @@ Outfitter ships with 53 curated tools across 5 categories and 4 preset profiles.
 | `gemini-cli` | Gemini CLI | `gemini` | `mise:npm` (`@google/gemini-cli`) | `desktop`, `harnesses` | Google open-source Gemini terminal coding agent. |
 | `copilot-cli` | GitHub Copilot CLI | `copilot` | `mise:npm` (`@github/copilot`) | `desktop`, `harnesses` | GitHub Copilot agentic command-line assistant. |
 
+`omp` and `synth` count as mise-managed only with a matching global mise entry. A standalone file in `~/.local/bin` or `/usr/local/bin` is reported as external, with its version, and an update adopts it into mise. Package-manager links and mise shims stay unverified: they are not executed, and actions on them are blocked.
+
 ### Category 2: AI TUIs & Personal Tools (`ai-tuis`)
 | ID | Name | Binary | Backend | Default Profiles | Description |
 | :--- | :--- | :--- | :--- | :--- | :--- |

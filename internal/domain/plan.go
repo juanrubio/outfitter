@@ -435,8 +435,12 @@ func BuildActionPlan(
 			}
 		}
 
+		// A standalone binary has no other manager, so it can be adopted or
+		// removed; an external runtime stays with whoever installed it.
+		adoptable := !tool.Runtime && state.Provenance == ProvenanceExternal
 		if state.Provenance == ProvenanceUnverified ||
-			(tool.RequiresGlobalMiseOwnership() && action != ActionInstall && state.Provenance != ProvenanceMise) {
+			(tool.RequiresGlobalMiseOwnership() && action != ActionInstall &&
+				state.Provenance != ProvenanceMise && !adoptable) {
 			step.FromVersion = state.InstalledVersion
 			step.Blocked = "could not verify ownership of this installation; use its original installer"
 			switch action {

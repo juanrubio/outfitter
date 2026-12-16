@@ -330,7 +330,9 @@ func (i *Inspector) classify(
 	}
 
 	// These GitHub tools require proof from the global mise inventory.
-	if tool.IsOhMyPi() || tool.IsSynthCity() {
+	// A plain file in a user bin directory has no package manager to respect,
+	// so it can be adopted like any other external install.
+	if (tool.IsOhMyPi() || tool.IsSynthCity()) && !i.isStandaloneBinary(binaryPath, resolvedPath) {
 		return domain.ProvenanceUnverified, fmt.Sprintf("No matching global mise installation (%s)", miseSpec(tool))
 	}
 
@@ -361,6 +363,20 @@ func (i *Inspector) classify(
 	}
 	return domain.ProvenanceExternal, fmt.Sprintf(
 		"External installation (%s)", displayPath(i.HomeDir, binaryPath))
+}
+
+// isStandaloneBinary reports whether path is a regular file, not a link or
+// shim, directly inside ~/.local/bin or /usr/local/bin.
+func (i *Inspector) isStandaloneBinary(path, resolvedPath string) bool {
+	if path == "" || path != resolvedPath {
+		return false
+	}
+	dir := filepath.Dir(path)
+	if dir != filepath.Join(i.HomeDir, ".local", "bin") && dir != "/usr/local/bin" {
+		return false
+	}
+	info, err := i.Stat(path)
+	return err == nil && info.Mode().IsRegular()
 }
 
 func (i *Inspector) openCodeVendorPath(tool domain.Tool) string {
