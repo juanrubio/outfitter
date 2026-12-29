@@ -44,14 +44,17 @@ Inside the TUI, everything is keyboard-driven and the footer always shows the ke
 |---|---|
 | `↑↓` or `j` / `k` | Move between tools |
 | `1` – `5` | Jump to a category (`Coding Harnesses`, `AI TUIs & Personal Tools`, `Terminal & Session Management`, `Agent & CLI Utilities`, `Runtimes`) |
-| `Tab` / `Shift+Tab` | Switch focus between the tool list, category bar, and detail pane |
-| `[` / `]` | Cycle preset profiles (`Full Desktop`, `Headless Server / VPS`, `Coding Harnesses Only`, `Minimal Core`) |
+| `Tab` | Collapse the current category; press it again to reopen it |
+| `p` / `]` | Choose a preset profile, or switch to the next one (`Full Desktop`, `Headless Server / VPS`, `Coding Harnesses Only`, `Minimal Core`) |
 | `Space` | Toggle action for the selected tool (`[+] Install`, `[↑] Update`, `[-] Remove`, or clear) |
 | `u` | Queue updates for all outdated tools |
-| `i` | Queue installs for all missing tools in the current view |
-| `a` | Toggle all visible tools in the current view |
+| `i` | Queue an install or update for the selected tool |
+| `g` | Toggle all tools in the current category |
+| `x` | Clear all queued changes |
+| `f` | Cycle the view: all, outdated, pending, installed, not installed |
 | `/` | Filter tools by name, binary, package, or description |
-| `Enter` | Open the **Dry-Run Plan Review** modal to inspect exact `$ <cmd>` steps and confirm execution |
+| `a` | Open the **Dry-Run Plan Review** modal to inspect exact `$ <cmd>` steps; `Enter` there confirms execution |
+| `Enter` | The same as `a`, or the selected tool's details when the terminal is narrower than 100 columns |
 | `S` | Review shadowed binaries and choose which unmanaged copies to remove |
 | `t` | Cycle color themes (`Midnight`, `Daylight`, `Dracula`, `Nord`, `Monochrome`) |
 | `O` | Update Outfitter itself when a newer release is available |
@@ -59,7 +62,7 @@ Inside the TUI, everything is keyboard-driven and the footer always shows the ke
 | `?` | Open the keyboard shortcut reference |
 | `q` | Quit Outfitter |
 
-Outfitter opens immediately from a local state snapshot (`~/.cache/outfitter/state.json`) and refreshes in the background, so you are never staring at a blank terminal. Selecting or deselecting tools only mutates an in-memory **Pending Action Plan** (`+N install`, `↑N update`, `-N remove`) — nothing on disk is touched until you press `Enter` and confirm on the Dry-Run Plan Review screen.
+Outfitter opens immediately from a local state snapshot (`~/.cache/outfitter/state.json`) and refreshes in the background, so you are never staring at a blank terminal. Selecting or deselecting tools only mutates an in-memory **Pending Action Plan** (`+N install`, `↑N update`, `-N remove`) — nothing on disk is touched until you confirm with `Enter` on the Dry-Run Plan Review screen.
 
 ## From the command line
 

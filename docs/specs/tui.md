@@ -184,19 +184,20 @@ Whether a copy can be removed depends on its owner ([product.md, section 3.4](pr
 | `Tab` | Catalog list | Collapse the focused category; pressing Tab again before navigating reopens the most recently collapsed category (LIFO stack). Number keys `1`–`5` also expand and jump to a category |
 | `Space` | Catalog list | Toggle selected tool (`[ ]` ↔ `[+]`, `[!]` → `[↑]` → `[-]`, `[✓]` ↔ `[-]`) |
 | `u` | Global | Queue updates (`[↑]`) for **all** outdated tools |
-| `U` | Catalog list | Queue update (`[↑]`) for the currently focused tool only |
+| `i` / `+` / `U` | Catalog list | Queue an install (`[+]`) or update (`[↑]`) for the currently focused tool only |
 | `g` | Catalog list | Toggle all tools in the focused category |
 | `p` | Global | Open **Profile Selector** for the effective catalog's profiles (notice only when the catalog defines none) |
+| `]` | Global | Switch to the next profile without opening the selector |
 | `a` | Global | Open **Plan & Apply** review screen to confirm and run queued changes |
 | `x` | Global | Reset/clear all pending changes in the current plan |
-| `f` | Global | Cycle view filter: `All` → `Installed` → `Outdated` → `Pending Changes` → `Not Installed` |
+| `f` | Global | Cycle view filter: `All` → `Outdated` → `Pending Changes` → `Installed` → `Not Installed` |
 | `/` | Global | Incremental search by tool name, binary, backend, or description (`Esc` clears) |
 | `r` | Global | Refresh installed states and upstream version checks |
 | `B` | Global | Fix mise shell integration (confirmed; appends the marked `mise activate` block to the shell rc) |
 | `S` | Global | Open the **Shadowed Binaries** selection modal: review each path/version, toggle entries with `Space`, then remove only the checked copies (status bar shows `⚠ N shadowed` while any exist; sudo pre-flight for selected system paths) |
 | `O` | Global | Open the **Update Outfitter?** modal when a newer Outfitter release is available (manual/development installs get an explanatory notice) |
 | `c` | Global | View the effective catalog source (built-in, demo, or extend/replace user catalog with name, path, and counts) |
-| `Enter` | Compact / Plan | Open tool detail card (in `80×24` mode) or confirm Apply (in Plan modal) |
+| `Enter` | Catalog list / Plan | Open the tool detail card below `100` columns, or **Plan & Apply** on a wider terminal; confirm Apply (in Plan modal) |
 | `s` | Plan modal | Toggle removing stray binaries after applying (opt-in per plan; succeeded steps only) |
 | `?` | Global | Toggle keyboard help overlay |
 | `q` | Global | Open the **Quit Outfitter?** confirmation modal (Cancel/Quit buttons; warns when a Pending Plan has unapplied changes) |
