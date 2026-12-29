@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"charm.land/lipgloss/v2"
@@ -517,7 +518,7 @@ func (m *Model) inspectorBox(tool domain.Tool, width, height int) []string {
 
 	innerWidth := width - 2
 	innerHeight := height - 2
-	content := make([][]span, 0, innerHeight)
+	var content []detailRow
 
 	backendText := string(tool.Backend)
 	if tool.Sudo {
@@ -527,20 +528,20 @@ func (m *Model) inspectorBox(tool domain.Tool, width, height int) []string {
 	if tool.Sudo {
 		backendToken = "low"
 	}
-	content = append(content, composeSpans(
+	content = append(content, detailRow{spans: composeSpans(
 		[]span{{text: tool.Name, token: "text", bold: true}},
 		[]span{{text: backendText, token: backendToken, bold: true}},
 		innerWidth,
-	))
+	)})
 
 	description := wrapText(tool.Description, innerWidth)
 	if len(description) > 2 {
 		description = description[:2]
 	}
 	for _, line := range description {
-		content = append(content, []span{{text: line, token: "muted"}})
+		content = append(content, detailRow{1, []span{{text: line, token: "muted"}}})
 	}
-	content = append(content, nil)
+	content = append(content, detailRow{rank: 4})
 
 	installedText := state.InstalledVersion
 	installedToken := "good"
@@ -573,73 +574,104 @@ func (m *Model) inspectorBox(tool domain.Tool, width, height int) []string {
 	profiles := m.profileNames(tool)
 
 	kv := []struct {
+		rank  int
 		label string
 		value string
 		token string
 	}{
-		{"State", marker + " " + markerLabel, markerToken},
-		{"Installed", installedText, installedToken},
-		{"Latest", latestText, latestToken},
-		{"Binary path", binaryPath, "muted"},
-		{"Package", tool.Package, "text"},
-		{"Provenance", provenance, "muted"},
-		{"Profiles", profiles, "text"},
+		{0, "State", marker + " " + markerLabel, markerToken},
+		{0, "Installed", installedText, installedToken},
+		{0, "Latest", latestText, latestToken},
+		{2, "Binary path", binaryPath, "muted"},
+		{2, "Package", tool.Package, "text"},
+		{2, "Provenance", provenance, "muted"},
+		{2, "Profiles", profiles, "text"},
 	}
 	for _, row := range kv {
-		content = append(content, []span{
+		content = append(content, detailRow{row.rank, []span{
 			{text: padDisplay(row.label, 12), token: "muted"},
 			{text: " " + truncateDisplay(row.value, innerWidth-13), token: row.token, bold: row.label == "State"},
-		})
+		}})
 	}
 
 	if state.Notice != "" {
 		for _, line := range wrapText(splitLongWords(state.Notice, innerWidth), innerWidth) {
-			content = append(content, []span{{text: line, token: "low"}})
+			content = append(content, detailRow{spans: []span{{text: line, token: "low"}}})
 		}
 	}
 
 	if state.ShadowedBy != "" {
-		content = append(content,
-			[]span{{text: truncateDisplay("⚠ Shadowed by "+state.ShadowedBy+" ("+state.ShadowVersion+")", innerWidth), token: "low"}},
-		)
+		warning := truncateDisplay("⚠ Shadowed by "+state.ShadowedBy+" ("+state.ShadowVersion+")", innerWidth)
+		content = append(content, detailRow{spans: []span{{text: warning, token: "low"}}})
 		advice := []string{truncateDisplay("  "+state.ShadowAdvice(tool), innerWidth)}
 		if !state.ShadowRemovable(tool) {
 			advice = wrapText(state.ShadowAdvice(tool), innerWidth)
 		}
 		for _, line := range advice {
-			content = append(content, []span{{text: line, token: "text"}})
+			content = append(content, detailRow{spans: []span{{text: line, token: "text"}}})
 		}
 	}
 
-	commandLabel, commandText := toolCommand(tool, state, action)
+	content = append(content, detailRow{rank: 3})
 
-	reserve := 0
+	var command [][]span
 	if innerHeight >= 6 {
-		reserve = 3
+		// Keep the name, two more details, and the label.
+		command = m.commandRows(tool, innerWidth, innerHeight-4)
 	}
-	maxContent := innerHeight - reserve
-	if maxContent < 0 {
-		maxContent = 0
-	}
-	if len(content) > maxContent {
-		content = content[:maxContent]
-	}
-	for len(content) < maxContent {
-		content = append(content, nil)
-	}
-	if reserve > 0 {
-		content = append(content, nil,
-			[]span{{text: strings.ToUpper(commandLabel), token: "muted", bold: true}},
-			[]span{{text: "$ " + commandText, token: "accent"}},
-		)
-	}
+	rows := make([][]span, innerHeight)
+	copy(rows, fitDetails(content, innerHeight-len(command)))
+	copy(rows[innerHeight-len(command):], command)
 
 	lines := []string{top}
-	for _, spans := range content {
+	for _, spans := range rows {
 		lines = append(lines, m.boxContentLine(spans, width))
 	}
 	lines = append(lines, m.boxBottom(width))
 	return lines
+}
+
+// detailRow is a row of the details pane. When the pane is too small, the rows
+// with the highest rank go first: blank rows, then details, then the description.
+// The name, the state, the versions and the warnings have rank 0.
+type detailRow struct {
+	rank  int
+	spans []span
+}
+
+// fitDetails returns at most height rows. Among rows of one rank, the last goes
+// first.
+func fitDetails(rows []detailRow, height int) [][]span {
+	for len(rows) > height {
+		drop := 0
+		for index, row := range rows {
+			if row.rank >= rows[drop].rank {
+				drop = index
+			}
+		}
+		rows = slices.Delete(rows, drop, drop+1)
+	}
+	fitted := make([][]span, len(rows))
+	for index, row := range rows {
+		fitted[index] = row.spans
+	}
+	return fitted
+}
+
+// commandRows returns the label and the wrapped command of a tool. A command that
+// needs more than maxLines ends in "…".
+func (m *Model) commandRows(tool domain.Tool, width, maxLines int) [][]span {
+	label, command := toolCommand(tool, m.states[tool.ID], m.actions[tool.ID])
+	lines := wrapText(splitLongWords("$ "+command, width), width)
+	if len(lines) > maxLines {
+		lines = lines[:maxLines]
+		lines[maxLines-1] = truncateDisplay(lines[maxLines-1], width-2) + " …"
+	}
+	rows := [][]span{{{text: label, token: "muted", bold: true}}}
+	for _, line := range lines {
+		rows = append(rows, []span{{text: line, token: "accent"}})
+	}
+	return rows
 }
 
 func (m *Model) planBox(width, height int) []string {
