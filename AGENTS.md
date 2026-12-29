@@ -21,6 +21,7 @@ make test
 make race
 make check
 make run ARGS="--demo"
+make release-build VERSION=x.y.z
 ```
 
 `make check` runs vet, lint, docs-check, and tests. CI runs `make check` and
@@ -50,7 +51,8 @@ make run ARGS="--demo"
 - The maintainer's own work, including work an agent does for them, is
   committed straight to `master`. It needs no pull request and no second review.
 - Everyone else contributes through a pull request against `master`.
-- After a push, wait for CI to pass before making a release.
+- After a push, wait for CI to pass before making a release. The steps are in
+  [CONTRIBUTING.md](CONTRIBUTING.md#releasing).
 
 ## Phase reviews
 

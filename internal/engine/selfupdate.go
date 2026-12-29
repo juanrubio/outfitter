@@ -558,20 +558,20 @@ func (u *SelfUpdater) updateViaMise(ctx context.Context, state SelfState) error 
 }
 
 func (u *SelfUpdater) updateStandalone(ctx context.Context, state SelfState, release selfRelease) (string, error) {
-	assetName := fmt.Sprintf("outfitter_%s_%s_%s", state.LatestVersion, u.GOOS, u.GOARCH)
+	assetName := ReleaseAssetName(state.LatestVersion, u.GOOS, u.GOARCH)
 	binaryAsset, ok := release.asset(assetName)
 	if !ok {
 		return "", fmt.Errorf("release %s has no asset %q", release.TagName, assetName)
 	}
-	sumsAsset, ok := release.asset("SHA256SUMS")
+	sumsAsset, ok := release.asset(ReleaseChecksumsName)
 	if !ok {
-		return "", fmt.Errorf("release %s has no SHA256SUMS asset", release.TagName)
+		return "", fmt.Errorf("release %s has no %s asset", release.TagName, ReleaseChecksumsName)
 	}
 	sums, err := downloadBytes(ctx, u.HTTPClient, sumsAsset.URL, maxChecksumBytes)
 	if err != nil {
 		return "", fmt.Errorf("download Outfitter checksums: %w", err)
 	}
-	expected, err := parseChecksum(sums, assetName)
+	expected, err := ReleaseChecksum(sums, assetName)
 	if err != nil {
 		return "", err
 	}
@@ -634,7 +634,9 @@ func (u *SelfUpdater) verifyBinaryVersion(ctx context.Context, path, want string
 	return nil
 }
 
-func parseChecksum(data []byte, asset string) (string, error) {
+// ReleaseChecksum returns the SHA-256 digest recorded for asset in the contents
+// of a release checksum file.
+func ReleaseChecksum(data []byte, asset string) (string, error) {
 	for _, line := range strings.Split(string(data), "\n") {
 		fields := strings.Fields(line)
 		if len(fields) != 2 {
