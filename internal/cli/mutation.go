@@ -179,7 +179,7 @@ func printPlan(w io.Writer, plan domain.ActionPlan) error {
 			return err
 		}
 		if step.StrayBinaryPath != "" {
-			if plan.RemoveStrays {
+			if plan.RemoveStrays && step.StrayRemovable() {
 				if _, err := fmt.Fprintf(w, "       will remove stray after update: $ %s\n", step.StrayRemovalCommand()); err != nil {
 					return err
 				}
@@ -188,7 +188,7 @@ func printPlan(w io.Writer, plan domain.ActionPlan) error {
 					step.StrayBinaryPath, step.Tool.Backend); err != nil {
 					return err
 				}
-				if _, err := fmt.Fprintf(w, "       remove it after updating: $ %s\n", step.StrayRemovalCommand()); err != nil {
+				if _, err := fmt.Fprintf(w, "       %s\n", step.StrayAdvice("remove it after updating: ")); err != nil {
 					return err
 				}
 			}
@@ -219,11 +219,13 @@ func printResult(w io.Writer, result engine.PlanResult) error {
 			return err
 		}
 	}
+	handled := make(map[string]bool, len(result.Strays))
 	if len(result.Strays) > 0 {
 		if _, err := fmt.Fprintln(w, "Stray binaries:"); err != nil {
 			return err
 		}
 		for _, stray := range result.Strays {
+			handled[stray.Path] = true
 			if stray.Removed {
 				if _, err := fmt.Fprintf(w, "  ✓ removed %s (%s)\n", stray.Path, stray.ToolID); err != nil {
 					return err
@@ -232,11 +234,10 @@ func printResult(w io.Writer, result engine.PlanResult) error {
 				return err
 			}
 		}
-		return nil
 	}
 	strays := make([]domain.PlanStep, 0, len(result.Steps))
 	for _, step := range result.Steps {
-		if step.Success && step.Step.StrayBinaryPath != "" {
+		if step.Success && step.Step.StrayBinaryPath != "" && !handled[step.Step.StrayBinaryPath] {
 			strays = append(strays, step.Step)
 		}
 	}
@@ -245,7 +246,7 @@ func printResult(w io.Writer, result engine.PlanResult) error {
 			return err
 		}
 		for _, step := range strays {
-			if _, err := fmt.Fprintf(w, "  %s: $ %s\n", step.StrayBinaryPath, step.StrayRemovalCommand()); err != nil {
+			if _, err := fmt.Fprintf(w, "  %s: %s\n", step.StrayBinaryPath, step.StrayAdvice("")); err != nil {
 				return err
 			}
 		}

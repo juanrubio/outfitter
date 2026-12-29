@@ -34,19 +34,31 @@ func TestRemovalCommandForNPMGlobal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := removalCommandFor(binPath, resolved, os.Stat)
+	got := npmRemovalCommand(binPath, resolved, os.Stat)
 	// The prefix must be pinned: an npm shim derives its global prefix
 	// from whichever node the environment resolves, and silently
 	// uninstalls from the wrong tree (exit 0, "up to date") otherwise.
 	want := npmPath + " uninstall -g --prefix " + dir + " @github/copilot"
 	if got != want {
-		t.Errorf("removalCommandFor(scoped) = %q, want %q", got, want)
+		t.Errorf("npmRemovalCommand(scoped) = %q, want %q", got, want)
 	}
 
 	plain := filepath.Join(dir, "dust")
 	writeTestFile(t, plain, "binary", 0o755)
-	if got := removalCommandFor(plain, plain, os.Stat); got != "rm "+plain {
-		t.Errorf("removalCommandFor(plain) = %q, want rm fallback", got)
+	if got := npmRemovalCommand(plain, plain, os.Stat); got != "" {
+		t.Errorf("npmRemovalCommand(plain) = %q, want none", got)
+	}
+	if err := os.Remove(npmPath); err != nil {
+		t.Fatal(err)
+	}
+	if got := npmRemovalCommand(binPath, resolved, os.Stat); got != "" {
+		t.Errorf("npmRemovalCommand without that npm = %q, want none", got)
+	}
+
+	exists := func(string) (os.FileInfo, error) { return nil, nil }
+	system := npmRemovalCommand("/usr/bin/codex", "/usr/lib/node_modules/@openai/codex/bin/codex.js", exists)
+	if want := "sudo /usr/bin/npm uninstall -g --prefix /usr @openai/codex"; system != want {
+		t.Errorf("npmRemovalCommand(system) = %q, want %q", system, want)
 	}
 }
 
@@ -119,7 +131,7 @@ func TestRemoveShadowedBinaries(t *testing.T) {
 		dir := t.TempDir()
 		binPath, npmPath := npmCopilotFixture(t, dir)
 		var gotNPM, gotPrefix, gotPkg string
-		npmUninstallFile = func(npm, prefix, pkg string) error {
+		npmUninstallFile = func(npm, prefix, pkg string, _ bool) error {
 			gotNPM, gotPrefix, gotPkg = npm, prefix, pkg
 			// Simulate a real uninstall: the bin symlink disappears.
 			return os.Remove(binPath)
@@ -138,7 +150,7 @@ func TestRemoveShadowedBinaries(t *testing.T) {
 		}
 	})
 
-	t.Run("npm silent no-op falls back to direct removal", func(t *testing.T) {
+	t.Run("npm silent no-op leaves the file to npm", func(t *testing.T) {
 		originalNPM := npmUninstallFile
 		t.Cleanup(func() { npmUninstallFile = originalNPM })
 
@@ -146,37 +158,31 @@ func TestRemoveShadowedBinaries(t *testing.T) {
 		binPath, _ := npmCopilotFixture(t, dir)
 		// npm exits 0 ("up to date") but the binary is still there:
 		// trust the filesystem, not the exit code.
-		npmUninstallFile = func(string, string, string) error { return nil }
+		npmUninstallFile = func(string, string, string, bool) error { return nil }
 
 		removed, err := RemoveShadowedBinaries([]string{binPath})
-		if err != nil {
-			t.Fatal(err)
+		if err == nil || len(removed) != 0 {
+			t.Fatalf("removed = %v, err = %v, want nothing removed and an error", removed, err)
 		}
-		if len(removed) != 1 || removed[0] != binPath {
-			t.Fatalf("removed = %v, want [%s]", removed, binPath)
-		}
-		if _, err := os.Lstat(binPath); !os.IsNotExist(err) {
-			t.Fatalf("symlink still exists after no-op npm (stat err = %v)", err)
+		if _, err := os.Lstat(binPath); err != nil {
+			t.Fatalf("npm's link was deleted behind its back: %v", err)
 		}
 	})
 
-	t.Run("npm failure falls back to direct removal", func(t *testing.T) {
+	t.Run("npm failure leaves the file to npm", func(t *testing.T) {
 		originalNPM := npmUninstallFile
 		t.Cleanup(func() { npmUninstallFile = originalNPM })
 
 		dir := t.TempDir()
 		binPath, _ := npmCopilotFixture(t, dir)
-		npmUninstallFile = func(string, string, string) error { return errors.New("npm failed") }
+		npmUninstallFile = func(string, string, string, bool) error { return errors.New("npm failed") }
 
 		removed, err := RemoveShadowedBinaries([]string{binPath})
-		if err != nil {
-			t.Fatal(err)
+		if err == nil || len(removed) != 0 {
+			t.Fatalf("removed = %v, err = %v, want nothing removed and an error", removed, err)
 		}
-		if len(removed) != 1 {
-			t.Fatalf("removed = %v, want the symlink gone via fallback", removed)
-		}
-		if _, err := os.Lstat(binPath); !os.IsNotExist(err) {
-			t.Fatalf("symlink still exists (stat err = %v)", err)
+		if _, err := os.Lstat(binPath); err != nil {
+			t.Fatalf("npm's link was deleted behind its back: %v", err)
 		}
 	})
 

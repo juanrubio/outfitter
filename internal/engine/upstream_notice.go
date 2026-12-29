@@ -16,7 +16,7 @@ func (i *Inspector) aptUpstreamNotice(
 	candidate, token string,
 ) string {
 	if tool.Backend != domain.BackendAPT || tool.UpstreamRepo == "" ||
-		state.Provenance != domain.ProvenanceAPT {
+		state.InstalledBy() != domain.OwnerAPT {
 		return ""
 	}
 	upstream, err := i.githubLatest(ctx, tool.UpstreamRepo, token)

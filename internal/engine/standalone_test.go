@@ -21,7 +21,7 @@ func TestStandaloneOMPBinaryCanBeAdopted(t *testing.T) {
 			return []byte("omp/19.4.3"), nil
 		}},
 	}
-	cat := testCatalog(testTool("omp", "omp", domain.BackendMiseGitHub, "can1357/oh-my-pi"))
+	cat := testCatalog(globalMiseTools()["omp"].tool)
 
 	states := inspector.InspectLocal(context.Background(), cat)
 	state := states["omp"]

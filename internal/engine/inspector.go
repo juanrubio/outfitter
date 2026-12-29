@@ -157,13 +157,14 @@ func (i *Inspector) InspectLocal(ctx context.Context, cat *catalog.Catalog) map[
 	legacy := i.readLegacyUbi()
 	var global map[string]miseInstalled
 	for _, tool := range cat.Tools {
-		if miseFound && tool.RequiresGlobalMiseOwnership() {
+		if miseFound && tool.UsesGlobalMise() {
 			if global == nil {
 				global = i.readMiseInventory(ctx, misePath, true)
 			}
 			state := i.inspectTool(ctx, tool, global)
 			if state.Provenance == domain.ProvenanceNone && (hasExplicitMiseRequest(global, tool) || hasExplicitMiseRequest(installedByMise, tool)) {
-				state.Provenance = domain.ProvenanceUnverified
+				state.Owner = domain.OwnerMiseProject
+				state.Provenance = provenanceOf(tool, state.Owner)
 				state.ProvenanceDetail = "Existing mise request; use mise to manage the configured installation"
 			}
 			states[tool.ID] = state
@@ -212,7 +213,7 @@ func (i *Inspector) inspectTool(
 		}
 	}
 	if state.BinaryPath == "" {
-		if candidate := i.openCodeVendorPath(tool); candidate != "" {
+		if candidate := i.vendorPath(tool); candidate != "" {
 			if executable, err := i.LookPath(candidate); err == nil {
 				state.BinaryPath = executable
 			}
@@ -228,27 +229,44 @@ func (i *Inspector) inspectTool(
 			state.RequestedVersion = entry.Requested
 		}
 	}
-	// A runtime found only through a mise shim or install, with no global
-	// request, resolves against the current directory's mise config. It is
-	// not the runtime Outfitter manages, so report it as not installed
-	// instead of running the shim.
 	resolvedPath := i.resolveSymlink(state.BinaryPath)
-	if tool.Runtime && !miseManaged && state.BinaryPath != "" &&
-		isMisePath(state.BinaryPath, resolvedPath) {
-		state.BinaryPath = ""
-		state.ProvenanceDetail = "Not in the global mise config"
-		return state
-	}
-
 	if state.BinaryPath == "" && !miseManaged {
 		return state
 	}
 
 	var installedVersion string
+	switch {
+	case miseManaged && !museInstall:
+		state.Owner, state.ProvenanceDetail = domain.OwnerMise, miseDetail(tool)
+	default:
+		if tool.Backend == domain.BackendAPT {
+			// The package itself is what Outfitter manages, even when another
+			// copy comes first on PATH.
+			if version, err := i.dpkgVersion(ctx, tool.Package); err == nil {
+				installedVersion = version
+				state.Owner, state.ProvenanceDetail = domain.OwnerAPT, fmt.Sprintf("APT package (%s)", tool.Package)
+			}
+		}
+		if state.Owner == "" {
+			state.Owner, state.ProvenanceDetail = i.ownerOf(ctx, tool, state.BinaryPath, resolvedPath)
+		}
+	}
+	if tool.Runtime && state.Owner == domain.OwnerMiseProject {
+		// The shim answers for the current directory's mise config. That is
+		// not the runtime Outfitter manages, so report it as not installed.
+		return domain.ToolState{
+			Provenance:       domain.ProvenanceNone,
+			ProvenanceDetail: "Not in the global mise config",
+			CheckStatus:      domain.StatusUnknown,
+		}
+	}
+	state.Provenance = provenanceOf(tool, state.Owner)
+
 	if miseManaged {
 		installedVersion = entry.Version
 	}
 	if museInstall {
+		state.ProvenanceDetail = "Vendor OCI launcher + .muse-version"
 		if version := i.readMuseVersion(); version != "" {
 			installedVersion = version
 		}
@@ -258,110 +276,15 @@ func (i *Inspector) inspectTool(
 			installedVersion = version
 		}
 	}
-
-	provenance, detail := i.classify(tool, state.BinaryPath, resolvedPath, miseManaged, museInstall)
-	state.Provenance = provenance
-	state.ProvenanceDetail = detail
-
-	if provenance == domain.ProvenanceAPT {
-		// classify only infers APT from the catalog backend or a system
-		// binary path. Require dpkg to actually own the package: a stray
-		// or self-built binary in /usr/bin or /usr/local/bin is an
-		// unmanaged external install that apt cannot update in place.
-		if version, err := i.dpkgVersion(ctx, tool.Package); err == nil {
-			if installedVersion == "" {
-				installedVersion = version
-			}
-		} else {
-			state.Provenance = domain.ProvenanceExternal
-			state.ProvenanceDetail = fmt.Sprintf(
-				"External installation (%s)", displayPath(i.HomeDir, state.BinaryPath))
-		}
-	}
-	// An unresolved mise shim can auto-install on execution, even for --version.
-	if installedVersion == "" && provenance != domain.ProvenanceUnverified {
+	if installedVersion == "" && tool.Rules(state.Owner).Run {
 		installedVersion = i.binaryVersion(ctx, tool, state.BinaryPath)
 	}
 	state.InstalledVersion = NormalizeVersion(installedVersion)
-	if state.BinaryPath != "" {
-		if cmd := removalCommandFor(state.BinaryPath, resolvedPath, i.Stat); cmd != domain.RemovalCommand(state.BinaryPath) {
-			state.RemovalCommand = cmd
-		}
+	state.RemovalCommand = npmRemovalCommand(state.BinaryPath, resolvedPath, i.Stat)
+	if foundOnPath {
+		i.detectShadow(ctx, tool, &state, entry.InstallPath, resolvedPath)
 	}
-	i.detectShadow(ctx, tool, &state, foundOnPath, miseManaged, entry.InstallPath, resolvedPath)
 	return state
-}
-
-func (i *Inspector) classify(
-	tool domain.Tool,
-	binaryPath, resolvedPath string,
-	miseManaged, museInstall bool,
-) (domain.Provenance, string) {
-	binDir := filepath.Join(i.HomeDir, ".local", "bin")
-	miseDetail := fmt.Sprintf("Managed by mise (%s:%s)", tool.Backend, cleanPackage(tool.Package))
-
-	if museInstall {
-		return domain.ProvenanceVendor, "Vendor OCI launcher + .muse-version"
-	}
-	if miseManaged {
-		return domain.ProvenanceMise, miseDetail
-	}
-
-	// These GitHub tools require proof from the global mise inventory.
-	// A plain file in a user bin directory has no package manager to respect,
-	// so it can be adopted like any other external install.
-	if (tool.IsOhMyPi() || tool.IsSynthCity()) && !i.isStandaloneBinary(binaryPath, resolvedPath) {
-		return domain.ProvenanceUnverified, fmt.Sprintf("No matching global mise installation (%s)", miseSpec(tool))
-	}
-
-	normalized := filepath.ToSlash(resolvedPath)
-	switch {
-	case isMisePath(resolvedPath):
-		return domain.ProvenanceMise, miseDetail
-	case strings.Contains(normalized, "uv/tools/") || strings.Contains(normalized, "/.local/share/uv/tools"):
-		return domain.ProvenanceUV, fmt.Sprintf("Installed by uv (%s)", displayPath(i.HomeDir, resolvedPath))
-	case strings.Contains(normalized, "/.local/share/outfitter/"):
-		return domain.ProvenanceVendor, fmt.Sprintf(
-			"Vendor bundle (%s)", displayPath(i.HomeDir, resolvedPath))
-	}
-	if native := i.openCodeVendorPath(tool); native != "" {
-		if resolvedPath == native || binaryPath == native || sameResolvedPath(binaryPath, native) {
-			return domain.ProvenanceVendor, fmt.Sprintf("Vendor binary (%s)", displayPath(i.HomeDir, native))
-		}
-	} else if tool.Backend == domain.BackendVendor && pathWithin(binaryPath, binDir) {
-		return domain.ProvenanceVendor, fmt.Sprintf(
-			"Vendor binary (%s)", displayPath(i.HomeDir, binaryPath))
-	}
-	if tool.Backend == domain.BackendAPT || isSystemPath(binaryPath) {
-		return domain.ProvenanceAPT, fmt.Sprintf("APT package (%s)", tool.Package)
-	}
-	if tool.Backend == domain.BackendSource && pathWithin(binaryPath, binDir) {
-		return domain.ProvenanceSource, fmt.Sprintf(
-			"Local source build (%s)", displayPath(i.HomeDir, binaryPath))
-	}
-	return domain.ProvenanceExternal, fmt.Sprintf(
-		"External installation (%s)", displayPath(i.HomeDir, binaryPath))
-}
-
-// isStandaloneBinary reports whether path is a regular file, not a link or
-// shim, directly inside ~/.local/bin or /usr/local/bin.
-func (i *Inspector) isStandaloneBinary(path, resolvedPath string) bool {
-	if path == "" || path != resolvedPath {
-		return false
-	}
-	dir := filepath.Dir(path)
-	if dir != filepath.Join(i.HomeDir, ".local", "bin") && dir != "/usr/local/bin" {
-		return false
-	}
-	info, err := i.Stat(path)
-	return err == nil && info.Mode().IsRegular()
-}
-
-func (i *Inspector) openCodeVendorPath(tool domain.Tool) string {
-	if i.HomeDir == "" || tool.Backend != domain.BackendVendor || tool.Binary != "opencode" {
-		return ""
-	}
-	return filepath.Join(i.HomeDir, ".opencode", "bin", tool.Binary)
 }
 
 // sameResolvedPath checks directory symlinks as well as symlinks to the file.
@@ -511,16 +434,6 @@ func (i *Inspector) readMiseInventory(ctx context.Context, misePath string, glob
 	return index
 }
 
-func isMisePath(paths ...string) bool {
-	for _, path := range paths {
-		normalized := filepath.ToSlash(path)
-		if strings.Contains(normalized, "mise/installs/") || strings.Contains(normalized, "mise/shims/") {
-			return true
-		}
-	}
-	return false
-}
-
 func addMiseEntries(index map[string]miseInstalled, groupKey string, entries []miseEntry) {
 	for _, entry := range entries {
 		missing := entry.Installed != nil && !*entry.Installed
@@ -559,8 +472,8 @@ func addMiseIndex(index map[string]miseInstalled, key string, installed miseInst
 }
 
 func lookupMise(index map[string]miseInstalled, tool domain.Tool) (miseInstalled, bool) {
-	if tool.IsOhMyPi() || tool.IsSynthCity() {
-		installed, ok := index[miseSpec(tool)]
+	if tool.NeedsExactMiseEntry() {
+		installed, ok := index[strings.ToLower(miseSpec(tool))]
 		return installed, ok && !installed.Missing
 	}
 	for _, key := range miseLookupKeys(tool) {
@@ -571,18 +484,16 @@ func lookupMise(index map[string]miseInstalled, tool domain.Tool) (miseInstalled
 	return miseInstalled{}, false
 }
 
+// hasExplicitMiseRequest reports whether any mise config asks for a global_only
+// tool, by its exact entry or by the short name of its repository.
 func hasExplicitMiseRequest(index map[string]miseInstalled, tool domain.Tool) bool {
-	switch {
-	case tool.IsOhMyPi():
-		_, alias := index["oh-my-pi"]
-		_, github := index[miseSpec(tool)]
-		return alias || github
-	case tool.IsSynthCity():
-		_, github := index[miseSpec(tool)]
-		return github
-	default:
+	if !tool.NeedsExactMiseEntry() {
 		return false
 	}
+	spec := strings.ToLower(miseSpec(tool))
+	_, exact := index[spec]
+	_, alias := index[spec[strings.LastIndex(spec, "/")+1:]]
+	return exact || alias
 }
 
 func miseLookupKeys(tool domain.Tool) []string {
@@ -718,18 +629,14 @@ func (i *Inspector) applyUpstream(
 	miseFound bool,
 	token string,
 ) domain.ToolState {
-	if tool.Runtime {
-		if state.IsInstalled() && state.Provenance != domain.ProvenanceMise {
-			// An nvm or apt runtime cannot be updated by Outfitter, so it is
-			// never compared against mise's latest version.
-			state.LatestVersion = ""
-			state.CheckStatus = domain.StatusReady
-			state.LastError = ""
-			return state
-		}
-		if state.RequestedVersion != "" {
-			tool.VersionRequest = state.RequestedVersion
-		}
+	if state.IsInstalled() && !tool.Rules(state.InstalledBy()).Compare {
+		state.LatestVersion = ""
+		state.CheckStatus = domain.StatusReady
+		state.LastError = ""
+		return state
+	}
+	if tool.Runtime && state.RequestedVersion != "" {
+		tool.VersionRequest = state.RequestedVersion
 	}
 	latest, err := i.latestVersion(ctx, tool, misePath, miseFound, token)
 	state.Notice = ""

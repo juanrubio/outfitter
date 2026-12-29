@@ -109,10 +109,10 @@ func TestMiseCommandsAcrossBackendsAndActions(t *testing.T) {
 			name: "Synth City update runs outside the project config",
 			tool: domain.Tool{
 				ID: "synth-city", Binary: "synth", Backend: domain.BackendMiseGitHub,
-				Package: "albiexai/synth-city[asset_pattern=synth-{darwin_os}-{amd64_arch},bin=synth]",
+				Package: "albiexai/synth-city[asset_pattern=synth-{darwin_os}-{amd64_arch},bin=synth]", GlobalOnly: true,
 			},
 			action:   domain.ActionUpdate,
-			commands: []string{"mise --cd / upgrade github:albiexai/synth-city[asset_pattern=synth-{darwin_os}-{amd64_arch},bin=synth]"},
+			commands: []string{"mise upgrade --global github:albiexai/synth-city[asset_pattern=synth-{darwin_os}-{amd64_arch},bin=synth]"},
 		},
 		{
 			name: "github registry short name install",
@@ -425,6 +425,11 @@ func TestUnmanagedRemoveCommands(t *testing.T) {
 	assertDisplays(t, specs, "rm /home/u/.nvm/versions/node/v24/bin/gemini")
 	if specs[0].Program != "bash" {
 		t.Fatalf("program = %q, want bash shell spec", specs[0].Program)
+	}
+
+	step.Command = ""
+	if specs, err := a.Commands(step); err == nil {
+		t.Fatalf("a file without a removal command would run %v", specs)
 	}
 
 	blocked := planStep(tool, domain.ActionRemove)

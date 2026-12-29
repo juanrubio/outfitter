@@ -85,7 +85,42 @@ An `apt` tool may declare `upstream_repo` and `upstream_docs`. `apt` still decid
 - **`codexbar` resource bundle:** As documented in Quotary's specification, `codexbar` requires its companion resource bundle to stay beside the executable. Outfitter's `vendor` / archive installer extracts the full directory to `~/.local/share/outfitter/packages/codexbar/` and symlinks `~/.local/bin/codexbar` to it.
 - **`muse` launcher vs. binary:** Meta's `muse` uses a bash OIDC launcher (`~/.local/bin/muse`) that downloads `muse-bin-<version>` after authentication and records state in `~/.local/bin/.muse-version` and `.muse-release-info.json`. Outfitter reads `.muse-version` directly to report the installed version without triggering an interactive OIDC login during status scans.
 - **Update checks are read-only:** Outfitter looks for updates in the background and before it prints a dry run, so a command used to find the installed or latest version must not change anything: no settings migrations, no config repairs, no installs. If a tool's own check does, take the latest version from another source. Oh My Pi is the example: `omp update --check` calls [`Settings.init()`](https://github.com/can1357/oh-my-pi/blob/main/packages/coding-agent/src/cli/update-cli.ts) before it looks for a version, which can migrate old settings and move a malformed `config.yml` aside. The catalog therefore installs and checks it through `mise` and never runs `omp update`.
-- **Unmanaged existing installations:** If a tool is already installed outside `mise` (for example, `codex` in `~/.nvm/...` or `hive` in `/usr/local/bin/hive`), Outfitter detects it via `PATH`, displays its location and version with an `external` provenance badge, and lets the user either keep it as-is or migrate/update it cleanly. Removing an `external` install deletes the discovered binary directly (the backend never owned it, so its uninstall command would be a no-op); removing an install owned by a *different* manager (e.g. an APT package for a `mise` tool) is blocked with an explanation instead of silently doing nothing.
+- **Unmanaged existing installations:** If a tool is already installed outside `mise` (for example, `codex` in `~/.nvm/...` or `hive` in `/usr/local/bin/hive`), Outfitter detects it via `PATH`, displays its location and version with an `external` provenance badge, and lets the user either keep it as-is or migrate/update it cleanly. What Outfitter may do with that copy depends on who installed it; see section 3.4.
+
+### 3.4 Who Owns an Installed Program
+
+Every copy of a program that Outfitter finds has one owner, and the owner alone decides what Outfitter may do with it. Two principles come first:
+
+- Never delete or replace a file unless its owner is known, and then only the way that owner removes it.
+- A line in a config file doesn't prove that the binary on `PATH` came from it. Ownership is decided from the file itself: its path, where its links lead, and the records of the package managers.
+
+A tool's **own backend** is the owner its catalog entry installs through (`mise` for the `mise:*` backends, `apt`, `uv`, `vendor`, `source`). A vendor installer puts its binary in `~/.local/bin`, or where the catalog field `vendor_path` says (`~/.opencode/bin/opencode`). Such a copy is managed: Outfitter runs it, compares its version, and updates and removes it with the backend's commands. For every other copy:
+
+| Owner | Found by | Run | Compare | Adopt | Remove | Clean up |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `mise`, `apt`, `uv`, `vendor`, `source` | the backend's own records or directories, when the tool uses another backend | yes | yes | yes | no | no |
+| `npm` | a link into `lib/node_modules` | yes | yes | yes | yes | yes |
+| `bun` | `~/.bun` | yes | yes | yes | no | no |
+| `pip` | the `RECORD` of a Python package lists the file | yes | yes | yes | no | no |
+| `homebrew` | a path below the Homebrew prefix, unless Homebrew's npm installed it | yes | yes | yes | no | no |
+| `nvm`, `n` | `~/.nvm`, or `n/versions` beside the `bin` directory | yes | yes | yes | no | no |
+| `standalone` | a regular file, not a link, in `~/.local/bin`, `~/bin`, `~/go/bin`, or `/usr/local/bin` that no owner above claims | yes | yes | yes | yes | yes |
+| `unknown` | anything else | yes | yes | yes | no | no |
+| `mise-project` | for a `global_only` or `runtime` tool, a mise shim or install without a matching entry in the global mise config | no | no | no | no | no |
+
+System packages and Homebrew formulas are recognized before npm, because they can contain npm's directories. For an `apt` tool, only its own package counts as `apt`; a file from another package is `unknown`.
+
+- **Run** starts the program with `--version`. A `mise-project` copy is not run, because a mise shim can install whatever the current project asks for.
+- **Compare** looks up the latest version, so the copy can be reported as outdated.
+- **Adopt** is what updating does to a copy the backend doesn't own: it installs the managed copy beside it and leaves the old file where it is.
+- **Remove** deletes the copy when the user removes the tool, and **Clean up** offers to delete it when it hides the managed copy or is left behind by an adoption. An `npm` copy is removed with `npm uninstall`, and a `standalone` one with `rm`. The owner is looked up again just before a clean-up, and a file that changed hands stays. When the npm that installed it can't be found, an `npm` copy is not removed.
+
+Two more catalog fields narrow the table:
+
+- **`global_only = true`** (`omp`, `synth-city`) is for tools whose other installations must be left alone. Only the exact entry in the *global* mise config is managed, and only a `standalone` copy keeps the permissions above. Any other copy is reported as `unverified` and nothing is allowed; it is run only to report the version of a copy that hides the managed one. Without `global_only`, a project's mise entry counts as `mise`. The field has no effect on a tool that doesn't use a mise backend.
+- **`runtime = true`** (`node`, `uv`) is for programs other tools depend on. A copy that isn't in the global mise config is never compared, adopted, or removed, whoever owns it. A `standalone` one may be cleaned up when it hides the managed copy. Installing the runtime explicitly is always possible, since tools that need it install it anyway.
+
+A new kind of owner needs a row here and in `internal/domain/ownership.go`; a test compares the two. A new tool with an unusual installer needs catalog fields, not code that knows its name. An exported catalog that lacks `global_only` or `vendor_path` gets them from the built-in entry for the same program.
 
 ---
 
@@ -106,7 +141,7 @@ Outfitter ships with 53 curated tools across 5 categories and 4 preset profiles.
 | `gemini-cli` | Gemini CLI | `gemini` | `mise:npm` (`@google/gemini-cli`) | `desktop`, `harnesses` | Google open-source Gemini terminal coding agent. |
 | `copilot-cli` | GitHub Copilot CLI | `copilot` | `mise:npm` (`@github/copilot`) | `desktop`, `harnesses` | GitHub Copilot agentic command-line assistant. |
 
-`omp` and `synth` count as mise-managed only with a matching global mise entry. A standalone file in `~/.local/bin` or `/usr/local/bin` is reported as external, with its version, and an update adopts it into mise. Without that entry, package-manager links and mise shims stay unverified: they are not executed, and actions on them are blocked.
+`omp` and `synth` are `global_only`: they count as mise-managed only with a matching global mise entry. A standalone file is reported as external, with its version, and an update adopts it into mise. Any other copy stays unverified: it is not executed, and actions on it are blocked (section 3.4).
 
 When a copy with a different version comes first on `PATH` and hides an installation that mise or APT manages, `status`, `check`, and the TUI report both versions and the path of that copy. To find its version they run it with `--version`; mise shims, and links to them, are never run.
 

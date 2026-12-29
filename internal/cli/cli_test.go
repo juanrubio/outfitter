@@ -527,8 +527,9 @@ func TestUpdateWarnsAboutStrayBinaries(t *testing.T) {
 		states["dust"] = domain.ToolState{
 			InstalledVersion: "1.2.4",
 			LatestVersion:    "1.2.6",
-			BinaryPath:       "/usr/bin/dust",
+			BinaryPath:       "/usr/local/bin/dust",
 			Provenance:       domain.ProvenanceExternal,
+			Owner:            domain.OwnerStandalone,
 			CheckStatus:      domain.StatusReady,
 		}
 		return states
@@ -540,8 +541,8 @@ func TestUpdateWarnsAboutStrayBinaries(t *testing.T) {
 	}
 	for _, want := range []string{
 		"mise use --global aqua:bootandy/dust@latest",
-		"/usr/bin/dust",
-		"sudo rm /usr/bin/dust",
+		"/usr/local/bin/dust",
+		"sudo rm /usr/local/bin/dust",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("dry-run output missing %q:\n%s", want, out)
@@ -555,8 +556,56 @@ func TestUpdateWarnsAboutStrayBinaries(t *testing.T) {
 	if !strings.Contains(out, "✓ update dust") {
 		t.Fatalf("unexpected update output:\n%s", out)
 	}
-	if !strings.Contains(out, "sudo rm /usr/bin/dust") {
+	if !strings.Contains(out, "sudo rm /usr/local/bin/dust") {
 		t.Errorf("post-run summary missing stray removal command:\n%s", out)
+	}
+}
+
+// TestUpdateExplainsStraysItMustKeep covers --remove-strays with one copy that
+// may be deleted and one that APT owns.
+func TestUpdateExplainsStraysItMustKeep(t *testing.T) {
+	deps, _ := testDeps(t)
+	baseInspect := deps.InspectLocal
+	deps.InspectLocal = func(ctx context.Context, cat *catalog.Catalog) map[string]domain.ToolState {
+		states := baseInspect(ctx, cat)
+		states["dust"] = domain.ToolState{
+			InstalledVersion: "1.2.4", LatestVersion: "1.2.6", BinaryPath: "/usr/bin/dust",
+			Provenance: domain.ProvenanceAPT, Owner: domain.OwnerAPT, CheckStatus: domain.StatusReady,
+		}
+		states["lazygit"] = domain.ToolState{
+			InstalledVersion: "0.1.0", LatestVersion: "0.2.0", BinaryPath: "/home/u/.local/bin/lazygit",
+			Provenance: domain.ProvenanceExternal, Owner: domain.OwnerStandalone, CheckStatus: domain.StatusReady,
+		}
+		return states
+	}
+	var ran domain.ActionPlan
+	deps.RunPlan = func(_ context.Context, plan domain.ActionPlan, _ func(engine.StepEvent)) engine.PlanResult {
+		ran = plan
+		result := successfulRun(plan)
+		result.Strays = []engine.StrayResult{{ToolID: "lazygit", Path: "/home/u/.local/bin/lazygit", Removed: true}}
+		return result
+	}
+
+	const kept = "owned by APT, so Outfitter won't remove it"
+	dryRun, err := runCLI(t, deps, "update", "dust", "lazygit", "--dry-run", "--remove-strays")
+	if err != nil {
+		t.Fatal(err)
+	}
+	done, err := runCLI(t, deps, "update", "dust", "lazygit", "--yes", "--remove-strays")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, out := range map[string]string{"dry run": dryRun, "result": done} {
+		if !strings.Contains(out, kept) || strings.Contains(out, "rm /usr/bin/dust") {
+			t.Errorf("%s must say why APT's copy stays, and not offer to delete it:\n%s", name, out)
+		}
+	}
+	if !strings.Contains(dryRun, "will remove stray after update: $ rm /home/u/.local/bin/lazygit") ||
+		!strings.Contains(done, "removed /home/u/.local/bin/lazygit") {
+		t.Errorf("the standalone copy should still be removed:\n%s\n%s", dryRun, done)
+	}
+	if strays := ran.StraySteps(); len(strays) != 1 || strays[0].Tool.ID != "lazygit" {
+		t.Errorf("strays to remove = %+v, want only lazygit", strays)
 	}
 }
 
@@ -598,8 +647,9 @@ func TestUpdateRemoveStraysFlag(t *testing.T) {
 		states["dust"] = domain.ToolState{
 			InstalledVersion: "1.2.4",
 			LatestVersion:    "1.2.6",
-			BinaryPath:       "/usr/bin/dust",
+			BinaryPath:       "/usr/local/bin/dust",
 			Provenance:       domain.ProvenanceExternal,
+			Owner:            domain.OwnerStandalone,
 			CheckStatus:      domain.StatusReady,
 		}
 		return states
@@ -609,7 +659,7 @@ func TestUpdateRemoveStraysFlag(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, "will remove stray after update: $ sudo rm /usr/bin/dust") {
+	if !strings.Contains(out, "will remove stray after update: $ sudo rm /usr/local/bin/dust") {
 		t.Errorf("dry-run missing opted-in stray removal:\n%s", out)
 	}
 	if strings.Contains(out, "stays on disk") {
@@ -631,7 +681,7 @@ func TestUpdateRemoveStraysFlag(t *testing.T) {
 	deps.RunPlan = func(_ context.Context, plan domain.ActionPlan, _ func(engine.StepEvent)) engine.PlanResult {
 		result := successfulRun(plan)
 		result.Strays = []engine.StrayResult{
-			{ToolID: "dust", Path: "/usr/bin/dust", Removed: true},
+			{ToolID: "dust", Path: "/usr/local/bin/dust", Removed: true},
 		}
 		return result
 	}
@@ -639,7 +689,7 @@ func TestUpdateRemoveStraysFlag(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, "✓ removed /usr/bin/dust") {
+	if !strings.Contains(out, "✓ removed /usr/local/bin/dust") {
 		t.Errorf("result summary missing stray outcome:\n%s", out)
 	}
 	if strings.Contains(out, "left behind") {
@@ -654,8 +704,9 @@ func TestRemoveUnmanagedDryRun(t *testing.T) {
 		states := baseInspect(ctx, cat)
 		states["gemini-cli"] = domain.ToolState{
 			InstalledVersion: "0.43.0", LatestVersion: "0.64.0",
-			BinaryPath:  "/home/u/.nvm/versions/node/v24/bin/gemini",
+			BinaryPath:  "/home/u/.local/bin/gemini",
 			Provenance:  domain.ProvenanceExternal,
+			Owner:       domain.OwnerStandalone,
 			CheckStatus: domain.StatusReady,
 		}
 		states["dust"] = domain.ToolState{
@@ -672,7 +723,7 @@ func TestRemoveUnmanagedDryRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, "$ rm /home/u/.nvm/versions/node/v24/bin/gemini") {
+	if !strings.Contains(out, "$ rm /home/u/.local/bin/gemini") {
 		t.Errorf("external remove should delete the binary directly:\n%s", out)
 	}
 	if strings.Contains(out, "mise unuse") {
@@ -683,7 +734,7 @@ func TestRemoveUnmanagedDryRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, "cannot remove") || !strings.Contains(out, "installed via apt") {
+	if !strings.Contains(out, "cannot remove") || !strings.Contains(out, "owned by APT") {
 		t.Errorf("blocked remove should explain itself:\n%s", out)
 	}
 	if strings.Contains(out, "$ mise") {
@@ -901,10 +952,11 @@ func TestStatusWarnsAboutShadowedInstalls(t *testing.T) {
 		states["dust"] = domain.ToolState{
 			InstalledVersion: "1.2.6",
 			LatestVersion:    "1.2.6",
-			BinaryPath:       "/usr/bin/dust",
+			BinaryPath:       "/usr/local/bin/dust",
 			Provenance:       domain.ProvenanceMise,
-			ShadowedBy:       "/usr/bin/dust",
+			ShadowedBy:       "/usr/local/bin/dust",
 			ShadowVersion:    "1.2.4",
+			ShadowOwner:      domain.OwnerStandalone,
 			CheckStatus:      domain.StatusReady,
 		}
 		return states
@@ -913,7 +965,7 @@ func TestStatusWarnsAboutShadowedInstalls(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Shadowed installs", "/usr/bin/dust (1.2.4) shadows managed 1.2.6", "sudo rm /usr/bin/dust"} {
+	for _, want := range []string{"Shadowed installs", "/usr/local/bin/dust (1.2.4) shadows managed 1.2.6", "sudo rm /usr/local/bin/dust"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("status output missing %q:\n%s", want, out)
 		}
@@ -932,7 +984,7 @@ func TestStatusAndCheckReportOwnedShadowsWithoutRemoval(t *testing.T) {
 			Provenance:       domain.ProvenanceMise,
 			ShadowedBy:       "/home/u/.nvm/versions/node/v20.1.0/bin/node",
 			ShadowVersion:    "20.1.0",
-			ShadowOwner:      "nvm",
+			ShadowOwner:      domain.OwnerNVM,
 			CheckStatus:      domain.StatusReady,
 		}
 		return states

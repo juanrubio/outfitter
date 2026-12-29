@@ -602,9 +602,9 @@ func (m *Model) inspectorBox(tool domain.Tool, width, height int) []string {
 		content = append(content,
 			[]span{{text: truncateDisplay("⚠ Shadowed by "+state.ShadowedBy+" ("+state.ShadowVersion+")", innerWidth), token: "low"}},
 		)
-		advice := []string{truncateDisplay("  "+state.ShadowAdvice(), innerWidth)}
-		if !state.ShadowRemovable() {
-			advice = wrapText(state.ShadowAdvice(), innerWidth)
+		advice := []string{truncateDisplay("  "+state.ShadowAdvice(tool), innerWidth)}
+		if !state.ShadowRemovable(tool) {
+			advice = wrapText(state.ShadowAdvice(tool), innerWidth)
 		}
 		for _, line := range advice {
 			content = append(content, []span{{text: line, token: "text"}})

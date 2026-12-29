@@ -117,8 +117,8 @@ func TestRunnerStreamsOutputAndWritesStructuredLog(t *testing.T) {
 func TestRunnerRemoveStraysOnlyForSucceededSteps(t *testing.T) {
 	t.Parallel()
 	home := t.TempDir()
-	strayOK := filepath.Join(home, "old-lazygit")
-	strayFail := filepath.Join(home, "old-fzf")
+	strayOK := filepath.Join(home, "bin", "lazygit")
+	strayFail := filepath.Join(home, "bin", "fzf")
 	writeTestFile(t, strayOK, "binary", 0o755)
 	writeTestFile(t, strayFail, "binary", 0o755)
 
@@ -137,11 +137,11 @@ func TestRunnerRemoveStraysOnlyForSucceededSteps(t *testing.T) {
 
 	okStep := domain.PlanStep{
 		Tool: vendorTool("lazygit", "true"), Action: domain.ActionUpdate,
-		Command: "true", Migrate: true, StrayBinaryPath: strayOK,
+		Command: "true", Migrate: true, StrayBinaryPath: strayOK, StrayOwner: domain.OwnerStandalone,
 	}
 	failStep := domain.PlanStep{
 		Tool: vendorTool("fail-tool", "fail-tool"), Action: domain.ActionUpdate,
-		Command: "fail-tool", Migrate: true, StrayBinaryPath: strayFail,
+		Command: "fail-tool", Migrate: true, StrayBinaryPath: strayFail, StrayOwner: domain.OwnerStandalone,
 	}
 	plan := domain.ActionPlan{
 		Updates:      []domain.PlanStep{okStep, failStep},
@@ -196,6 +196,43 @@ func TestRunnerRemoveStraysOnlyForSucceededSteps(t *testing.T) {
 	}
 	if _, err := os.Stat(strayOK); err != nil {
 		t.Errorf("stray removed without opt-in: %v", err)
+	}
+}
+
+// TestRunnerKeepsAStrayThatChangedHands covers an installer that replaces the
+// old file with a link to its new copy: deleting that link would undo the update.
+func TestRunnerKeepsAStrayThatChangedHands(t *testing.T) {
+	t.Parallel()
+	home := t.TempDir()
+	stray := filepath.Join(home, ".local", "bin", "opencode")
+	installed := filepath.Join(home, ".opencode", "bin", "opencode")
+	writeTestFile(t, stray, "old", 0o755)
+	runner := NewRunner(RunnerOptions{
+		HomeDir: home, LogDir: t.TempDir(),
+		CommandExecutor: CommandExecutorFunc(func(context.Context, adapter.CommandSpec, func(string)) (int, error) {
+			writeTestFile(t, installed, "new", 0o755)
+			if err := os.Remove(stray); err != nil {
+				return 1, err
+			}
+			return 0, os.Symlink(installed, stray)
+		}),
+	})
+	tool := vendorTool("opencode", "true")
+	tool.VendorPath = "~/.opencode/bin/opencode"
+
+	result := runner.Run(context.Background(), domain.ActionPlan{
+		Updates: []domain.PlanStep{{
+			Tool: tool, Action: domain.ActionUpdate, Command: "true", Migrate: true,
+			StrayBinaryPath: stray, StrayOwner: domain.OwnerStandalone,
+		}},
+		RemoveStrays: true,
+	}, nil)
+
+	if _, err := os.Lstat(stray); err != nil {
+		t.Fatalf("the installer's new link was deleted: %v", err)
+	}
+	if len(result.Strays) != 1 || result.Strays[0].Removed || result.Strays[0].Err == nil {
+		t.Fatalf("strays = %+v, want the kept file reported with a reason", result.Strays)
 	}
 }
 

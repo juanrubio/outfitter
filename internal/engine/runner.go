@@ -2,6 +2,7 @@ package engine
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -273,16 +274,25 @@ func (r *Runner) removeStrays(
 		index    int
 		step     domain.PlanStep
 		duration time.Duration
+		keep     error // why the file stays, when its owner changed
 	}
+	inspector := NewInspector(r.opts.HomeDir)
 	var pendingStrays []pending
 	var paths []string
 	for index, recorded := range steps {
-		if recorded.Success && recorded.Step.StrayBinaryPath != "" {
-			pendingStrays = append(pendingStrays, pending{index, recorded.Step, recorded.Duration})
-			paths = append(paths, recorded.Step.StrayBinaryPath)
+		if recorded.Success && recorded.Step.StrayRemovable() {
+			path := recorded.Step.StrayBinaryPath
+			stray := pending{index: index, step: recorded.Step, duration: recorded.Duration}
+			// The step that just ran may have put its own file there.
+			if owner := inspector.OwnerOf(recorded.Step.Tool, path); owner != "" && owner != recorded.Step.StrayOwner {
+				stray.keep = fmt.Errorf("its owner changed to %s, so it stays", owner)
+			} else {
+				paths = append(paths, path)
+			}
+			pendingStrays = append(pendingStrays, stray)
 		}
 	}
-	if len(paths) == 0 {
+	if len(pendingStrays) == 0 {
 		return nil
 	}
 
@@ -303,8 +313,8 @@ func (r *Runner) removeStrays(
 		if outcome.Removed {
 			line = "Removed stray binary " + outcome.Path
 		} else {
-			outcome.Err = removeErr
-			line = fmt.Sprintf("Failed to remove stray binary %s: %v", outcome.Path, removeErr)
+			outcome.Err = cmp.Or(stray.keep, removeErr)
+			line = fmt.Sprintf("Kept stray binary %s: %v", outcome.Path, outcome.Err)
 		}
 		results = append(results, outcome)
 		// The step already finished: repeat its terminal status and

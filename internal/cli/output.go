@@ -63,7 +63,7 @@ func writeShadowWarnings(w io.Writer, catTools []domain.Tool, states map[string]
 	for _, tool := range shadowed {
 		state := states[tool.ID]
 		if _, err := fmt.Fprintf(w, "  %s: %s (%s) shadows managed %s — %s\n",
-			tool.ID, state.ShadowedBy, state.ShadowVersion, state.InstalledVersion, state.ShadowAdvice()); err != nil {
+			tool.ID, state.ShadowedBy, state.ShadowVersion, state.InstalledVersion, state.ShadowAdvice(tool)); err != nil {
 			return err
 		}
 	}

@@ -132,7 +132,7 @@ var (
 	toolKeys     = keySet("id", "name", "binary", "category", "backend", "package", "sudo",
 		"profiles", "description", "install_cmd", "update_cmd", "remove_cmd", "source_dir",
 		"build_cmd", "version_args", "version_regex", "disabled", "runtime", "version_request",
-		"upstream_repo", "upstream_docs")
+		"upstream_repo", "upstream_docs", "global_only", "vendor_path")
 	profileKeys    = keySet("id", "name", "short", "description", "tools")
 	profileMapKeys = keySet("id", "name", "short", "description", "tools")
 )

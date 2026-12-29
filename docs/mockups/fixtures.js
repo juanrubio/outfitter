@@ -333,7 +333,7 @@ globalThis.OUTFITTER_FIXTURES = {
       sudo: false,
       description: 'Terminal client for viewing Albiex Synth City factories and agent teams.',
       installCmd: `mise use --global 'github:albiexai/synth-city[asset_pattern=synth-{darwin_os}-{amd64_arch},bin=synth]@latest'`,
-      updateCmd: `mise --cd / upgrade 'github:albiexai/synth-city[asset_pattern=synth-{darwin_os}-{amd64_arch},bin=synth]'`,
+      updateCmd: `mise upgrade --global 'github:albiexai/synth-city[asset_pattern=synth-{darwin_os}-{amd64_arch},bin=synth]'`,
       removeCmd: `mise unuse --global 'github:albiexai/synth-city[asset_pattern=synth-{darwin_os}-{amd64_arch},bin=synth]'`
     },
 

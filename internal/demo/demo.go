@@ -36,6 +36,7 @@ type stateSpec struct {
 	latest     string
 	path       string
 	provenance domain.Provenance
+	owner      domain.Owner // only when the provenance leaves it open
 	detail     string
 }
 
@@ -123,7 +124,7 @@ var stateSpecs = map[string]stateSpec{
 	},
 	"hive": {
 		installed: "0.1.2", latest: "0.1.2", path: "/usr/local/bin/hive",
-		provenance: domain.ProvenanceExternal, detail: "External binary (/usr/local/bin/hive)",
+		provenance: domain.ProvenanceExternal, owner: domain.OwnerStandalone, detail: "External binary (/usr/local/bin/hive)",
 	},
 	"herdr": {
 		latest: "0.9.5", provenance: domain.ProvenanceNone, detail: "Not installed",
@@ -300,6 +301,7 @@ func Load() (Snapshot, error) {
 			LatestVersion:    spec.latest,
 			BinaryPath:       spec.path,
 			Provenance:       spec.provenance,
+			Owner:            spec.owner,
 			ProvenanceDetail: spec.detail,
 			CheckStatus:      domain.StatusReady,
 		}

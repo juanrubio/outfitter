@@ -662,6 +662,7 @@ func TestPlanStrayRemovalToggle(t *testing.T) {
 			"lazygit": {
 				InstalledVersion: "0.66.1", LatestVersion: "0.66.2",
 				BinaryPath: "/home/test/old/lazygit", Provenance: domain.ProvenanceExternal,
+				Owner: domain.OwnerStandalone,
 			},
 		},
 		Actions:       map[string]domain.DesiredAction{"lazygit": domain.ActionUpdate},
@@ -764,7 +765,7 @@ func TestLiveStrayRunReachesFullProgress(t *testing.T) {
 		t.Fatal(err)
 	}
 	home := t.TempDir()
-	strayPath := filepath.Join(home, "old", "lazygit")
+	strayPath := filepath.Join(home, ".local", "bin", "lazygit")
 	if err := os.MkdirAll(filepath.Dir(strayPath), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -791,7 +792,7 @@ func TestLiveStrayRunReachesFullProgress(t *testing.T) {
 		States: map[string]domain.ToolState{
 			"lazygit": {
 				InstalledVersion: "0.66.1", LatestVersion: "0.66.2",
-				BinaryPath: strayPath, Provenance: domain.ProvenanceExternal,
+				BinaryPath: strayPath, Provenance: domain.ProvenanceExternal, Owner: domain.OwnerStandalone,
 			},
 		},
 		Actions:       map[string]domain.DesiredAction{"lazygit": domain.ActionUpdate},

@@ -175,7 +175,7 @@ func TestInspectLocalAllBackends(t *testing.T) {
 // them may be reported as APT packages, because apt cannot update them.
 func TestInspectLocalOMPRequiresMatchingMiseInstallation(t *testing.T) {
 	t.Parallel()
-	tool := testTool("omp", "omp", domain.BackendMiseGitHub, "can1357/oh-my-pi")
+	tool := globalMiseTools()["omp"].tool
 	cat := testCatalog(tool)
 	for _, test := range []struct {
 		name   string
@@ -224,7 +224,7 @@ func TestInspectLocalOMPRequiresMatchingMiseInstallation(t *testing.T) {
 
 func TestInspectLocalSynthCityProjectRequestIsUnverified(t *testing.T) {
 	t.Parallel()
-	tool := testTool("synth-city", "synth", domain.BackendMiseGitHub, "albiexai/synth-city")
+	tool := globalMiseTools()["synth"].tool
 	cat := testCatalog(tool)
 	inspector := &Inspector{
 		HomeDir:  t.TempDir(),
@@ -244,7 +244,7 @@ func TestInspectLocalSynthCityProjectRequestIsUnverified(t *testing.T) {
 
 func TestOMPMiseOwnershipUsesExactBackend(t *testing.T) {
 	t.Parallel()
-	tool := testTool("omp", "omp", domain.BackendMiseGitHub, "can1357/oh-my-pi")
+	tool := globalMiseTools()["omp"].tool
 	installed := make(map[string]miseInstalled)
 	addMiseIndex(installed, "ubi:can1357/oh-my-pi", miseInstalled{Version: "19.4.2", Active: true})
 	if _, ok := lookupMise(installed, tool); ok {
@@ -490,7 +490,7 @@ func TestInspectLocalShadowedManagedInstalls(t *testing.T) {
 	if copilot.RemovalCommand != wantRemoval {
 		t.Errorf("copilot: RemovalCommand = %q, want %q", copilot.RemovalCommand, wantRemoval)
 	}
-	if got := copilot.ShadowRemovalCommand(); got != wantRemoval {
+	if got := copilot.ShadowRemovalCommand(domain.Tool{Backend: domain.BackendMiseNPM}); got != wantRemoval {
 		t.Errorf("copilot: ShadowRemovalCommand() = %q, want %q", got, wantRemoval)
 	}
 }

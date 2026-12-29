@@ -98,11 +98,10 @@ func (a *Adapter) Commands(step domain.PlanStep) ([]CommandSpec, error) {
 		return nil, fmt.Errorf("tool %q: %s", step.Tool.ID, step.Blocked)
 	}
 	if step.RemovePath != "" {
-		command := step.Command
-		if command == "" {
-			command = domain.RemovalCommand(step.RemovePath)
+		if step.Command == "" {
+			return nil, fmt.Errorf("tool %q: no command to remove %s", step.Tool.ID, step.RemovePath)
 		}
-		return []CommandSpec{shellSpec(command)}, nil
+		return []CommandSpec{shellSpec(step.Command)}, nil
 	}
 
 	switch backend {

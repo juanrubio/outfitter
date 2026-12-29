@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+
+	"github.com/juanrubio/outfitter/internal/domain"
 )
 
 func shadowModel(t *testing.T, onRemove func([]string) ([]string, error)) *Model {
@@ -27,6 +29,7 @@ func shadowModelSized(t *testing.T, onRemove func([]string) ([]string, error), w
 		state := m.states[id]
 		state.ShadowedBy = shadow
 		state.ShadowVersion = "0.0.1"
+		state.ShadowOwner = domain.OwnerStandalone
 		m.states[id] = state
 	}
 	return m
@@ -122,7 +125,7 @@ func ownedShadowModel(t *testing.T, onRemove func([]string) ([]string, error)) *
 	state := m.states["node"]
 	state.ShadowedBy = nvmNode
 	state.ShadowVersion = "20.1.0"
-	state.ShadowOwner = "nvm"
+	state.ShadowOwner = domain.OwnerNVM
 	m.states["node"] = state
 	return m
 }
@@ -206,7 +209,7 @@ func TestInspectorWarnsAboutOwnedShadowWithoutRemoval(t *testing.T) {
 func TestOwnedShadowNamesItsOwnerOnASmallScreen(t *testing.T) {
 	m := shadowModelSized(t, nil, 80, 24)
 	state := m.states["node"]
-	state.ShadowedBy, state.ShadowVersion, state.ShadowOwner = nvmNode, "26.14.0", "another manager"
+	state.ShadowedBy, state.ShadowVersion, state.ShadowOwner = nvmNode, "26.14.0", domain.OwnerUnknown
 	m.states["node"] = state
 	pressKey(m, 'S', "S")
 	pressKey(m, 'k', "k")
@@ -226,13 +229,13 @@ func TestShadowSweepRechecksOwnership(t *testing.T) {
 		return paths, nil
 	})
 	state := m.states["omp"]
-	state.ShadowedBy, state.ShadowVersion = "/home/test/.local/bin/omp", "19.0.0"
+	state.ShadowedBy, state.ShadowVersion, state.ShadowOwner = "/home/test/.local/bin/omp", "19.0.0", domain.OwnerStandalone
 	m.states["omp"] = state
-	m.shadowOwner = func(path string) string {
-		if path != "/home/test/.local/bin/omp" {
-			t.Errorf("ownership rule for global mise tools applied to %s", path)
+	m.shadowOwner = func(tool domain.Tool, _ string) domain.Owner {
+		if tool.ID == "omp" {
+			return domain.OwnerNPM
 		}
-		return "npm"
+		return domain.OwnerStandalone
 	}
 
 	pressKey(m, 'S', "S")
@@ -242,5 +245,26 @@ func TestShadowSweepRechecksOwnership(t *testing.T) {
 	}
 	if got := m.states["omp"]; got.ShadowedBy == "" || got.ShadowOwner != "npm" {
 		t.Fatalf("omp state = %+v, want the shadow kept and owned by npm", got)
+	}
+}
+
+// TestShadowSweepAcceptsACopyThatIsGone covers a copy that the user deleted by
+// hand after the last inspection: its warning clears like any removed copy's.
+func TestShadowSweepAcceptsACopyThatIsGone(t *testing.T) {
+	m := shadowModel(t, func(paths []string) ([]string, error) { return paths, nil })
+	state := m.states["omp"]
+	state.ShadowedBy, state.ShadowVersion, state.ShadowOwner = "/home/test/.local/bin/omp", "19.0.0", domain.OwnerStandalone
+	m.states["omp"] = state
+	m.shadowOwner = func(tool domain.Tool, _ string) domain.Owner {
+		if tool.ID == "omp" {
+			return ""
+		}
+		return domain.OwnerStandalone
+	}
+
+	pressKey(m, 'S', "S")
+	_, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	if got := m.states["omp"]; got.ShadowedBy != "" {
+		t.Fatalf("omp still reports a shadow that is gone: %+v", got)
 	}
 }

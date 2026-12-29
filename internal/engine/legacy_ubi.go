@@ -80,11 +80,9 @@ func (i *Inspector) applyLegacyUbi(
 		return state
 	}
 	// A dead shim prints mise's own version in its error, so never trust it.
-	resolved := filepath.ToSlash(i.resolveSymlink(state.BinaryPath))
-	deadShim := state.Provenance != domain.ProvenanceNone &&
-		(strings.Contains(filepath.ToSlash(state.BinaryPath), "mise/shims/") || filepath.Base(resolved) == "mise")
+	deadShim := state.BinaryPath != "" && isMiseShim(tool, state.BinaryPath, i.resolveSymlink(state.BinaryPath))
 	// Any other binary belongs to whoever put it there.
-	if state.BinaryPath != "" && !deadShim && !isMisePath(state.BinaryPath, resolved) {
+	if state.BinaryPath != "" && !deadShim && state.Owner != domain.OwnerMise {
 		return state
 	}
 	if deadShim || state.InstalledVersion == "" {
@@ -109,7 +107,8 @@ func (i *Inspector) applyLegacyUbi(
 		state.InstalledVersion = version
 		state.BinaryPath = binary
 	}
-	state.Provenance = domain.ProvenanceMise
+	state.Owner = domain.OwnerMise
+	state.Provenance = provenanceOf(tool, state.Owner)
 	state.ProvenanceDetail = fmt.Sprintf("Legacy %s install; update moves it to github:", entry.spec)
 	state.LegacySpec = entry.spec
 	state.LegacyRequest = entry.request

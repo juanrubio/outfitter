@@ -166,7 +166,7 @@ func (m *Model) shadowBox(width, height int) []string {
 			cursor = "› "
 		}
 		checkbox := "[ ]"
-		if !entry.state.ShadowRemovable() {
+		if !entry.state.ShadowRemovable(entry.tool) {
 			checkbox = "   "
 		} else if m.shadowSelectedFor(entry.tool.ID) {
 			checkbox = "[x]"
@@ -176,8 +176,8 @@ func (m *Model) shadowBox(width, height int) []string {
 			token = "accent"
 		}
 		title := fmt.Sprintf("%s%s %s (%s)", cursor, checkbox, entry.tool.Name, entry.tool.ID)
-		advice := " · " + entry.state.ShadowAdvice()
-		if !entry.state.ShadowRemovable() {
+		advice := " · " + entry.state.ShadowAdvice(entry.tool)
+		if !entry.state.ShadowRemovable(entry.tool) {
 			// The reason there is no checkbox must survive a long path.
 			title, advice = title+advice, ""
 		}
@@ -461,8 +461,11 @@ func appendStraySection(content [][]span, plan domain.ActionPlan, innerWidth int
 	}
 	header := fmt.Sprintf("STRAY BINARIES (⚠%d) — left in place", len(strays))
 	removeVerb := "remove after applying"
-	if plan.RemoveStrays {
+	if removable := len(plan.StraySteps()); plan.RemoveStrays && removable > 0 {
 		header = fmt.Sprintf("STRAY BINARIES (⚠%d) — will remove after applying", len(strays))
+		if removable < len(strays) {
+			header = fmt.Sprintf("STRAY BINARIES (⚠%d) — will remove %d after applying", len(strays), removable)
+		}
 		removeVerb = "will remove after applying"
 	}
 	content = append(content,
@@ -473,7 +476,7 @@ func appendStraySection(content [][]span, plan domain.ActionPlan, innerWidth int
 			step.Tool.Name, step.StrayBinaryPath, step.Tool.Backend)
 		content = append(content,
 			[]span{{text: truncateDisplay(warning, innerWidth), token: "low"}},
-			[]span{{text: truncateDisplay("  "+removeVerb+": $ "+step.StrayRemovalCommand(), innerWidth), token: "text"}},
+			[]span{{text: truncateDisplay("  "+step.StrayAdvice(removeVerb+": "), innerWidth), token: "text"}},
 		)
 	}
 	content = append(content, nil)

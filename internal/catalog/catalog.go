@@ -338,6 +338,8 @@ type userTool struct {
 	VersionRegex *string   `json:"version_regex"`
 	Disabled     *bool     `json:"disabled"`
 	Runtime      *bool     `json:"runtime"`
+	GlobalOnly   *bool     `json:"global_only"`
+	VendorPath   *string   `json:"vendor_path"`
 
 	VersionRequest *string `json:"version_request"`
 	UpstreamRepo   *string `json:"upstream_repo"`
@@ -521,6 +523,7 @@ func addUserTool(cat *Catalog, id string, raw userTool) (domain.Tool, error) {
 	if raw.VersionArgs == nil {
 		tool.VersionArgs = []string{"--version"}
 	}
+	inheritOwnershipFields(&tool, raw)
 	finalizeToolCommands(&tool, raw, true, true)
 	return tool, nil
 }
@@ -603,6 +606,12 @@ func applyOptionalFields(tool *domain.Tool, raw userTool) {
 	}
 	if raw.Runtime != nil {
 		tool.Runtime = *raw.Runtime
+	}
+	if raw.GlobalOnly != nil {
+		tool.GlobalOnly = *raw.GlobalOnly
+	}
+	if raw.VendorPath != nil {
+		tool.VendorPath = strings.TrimSpace(*raw.VendorPath)
 	}
 	if raw.VersionRequest != nil && strings.TrimSpace(*raw.VersionRequest) != "" {
 		tool.VersionRequest = strings.TrimSpace(*raw.VersionRequest)
@@ -863,6 +872,9 @@ func validateCatalog(cat *Catalog) error {
 		if !tool.Backend.IsValid() {
 			return fmt.Errorf("tool %q: invalid backend %q", tool.ID, tool.Backend)
 		}
+	}
+	if err := validateVendorPaths(cat); err != nil {
+		return err
 	}
 	return validateRuntimes(cat)
 }

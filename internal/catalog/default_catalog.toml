@@ -155,6 +155,7 @@ description = "Terminal-native AI coding agent (v2) with multi-provider support.
 install_cmd = "curl -fsSL https://opencode.ai/v2/install | bash"
 update_cmd = "curl -fsSL https://opencode.ai/v2/install | bash -s -- --no-modify-path"
 remove_cmd = '''if [ -L ~/.local/bin/opencode ] && opencode_target=$(readlink -f ~/.opencode/bin/opencode) && [ "$(readlink -f ~/.local/bin/opencode)" = "$opencode_target" ]; then unlink ~/.local/bin/opencode; fi; rm -f -- ~/.opencode/bin/opencode ~/.opencode/bin/opencode2'''
+vendor_path = "~/.opencode/bin/opencode"
 version_args = ["--version"]
 version_regex = '([0-9]+\.[0-9]+\.[0-9]+)'
 
@@ -190,6 +191,7 @@ profiles = ["desktop", "server", "harnesses"]
 description = "Terminal coding agent with built-in language server integration."
 install_cmd = "mise use --global github:can1357/oh-my-pi@latest"
 update_cmd = "mise upgrade --global github:can1357/oh-my-pi"
+global_only = true
 remove_cmd = "mise unuse --global github:can1357/oh-my-pi"
 version_args = ["--version"]
 version_regex = '([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)'
@@ -335,7 +337,8 @@ sudo = false
 profiles = ["desktop", "server"]
 description = "Terminal client for viewing Albiex Synth City factories and agent teams."
 install_cmd = "mise use --global 'github:albiexai/synth-city[asset_pattern=synth-{darwin_os}-{amd64_arch},bin=synth]@latest'"
-update_cmd = "mise --cd / upgrade 'github:albiexai/synth-city[asset_pattern=synth-{darwin_os}-{amd64_arch},bin=synth]'"
+update_cmd = "mise upgrade --global 'github:albiexai/synth-city[asset_pattern=synth-{darwin_os}-{amd64_arch},bin=synth]'"
+global_only = true
 remove_cmd = "mise unuse --global 'github:albiexai/synth-city[asset_pattern=synth-{darwin_os}-{amd64_arch},bin=synth]'"
 version_args = ["--version"]
 version_regex = '^synth ([0-9]+\.[0-9]+\.[0-9]+)'

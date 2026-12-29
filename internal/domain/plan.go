@@ -33,6 +33,9 @@ type PlanStep struct {
 	// StrayBinaryPath when discovery found a manager-specific removal
 	// (for example npm uninstall for an npm-global stray).
 	StrayRemoval string `json:"stray_removal,omitempty"`
+	// StrayOwner is who installed the stray, which decides whether it may be
+	// deleted.
+	StrayOwner Owner `json:"stray_owner,omitempty"`
 	// RemovePath, when set on a remove step, is the discovered binary
 	// file to delete directly because no backend owns the installation.
 	// The step's Command is the matching rm command.
@@ -69,16 +72,6 @@ func RemovalCommand(path string) string {
 		prefix = "sudo rm "
 	}
 	return prefix + ShellQuotePath(path)
-}
-
-// StrayRemovalCommand returns the shell command that deletes the step's
-// stray binary, ready for the user to run after the plan completes. It
-// returns "" when the step leaves no stray binary behind.
-func (s PlanStep) StrayRemovalCommand() string {
-	if s.StrayRemoval != "" {
-		return s.StrayRemoval
-	}
-	return RemovalCommand(s.StrayBinaryPath)
 }
 
 // ShellQuotePath returns the path unchanged when it needs no quoting, or
@@ -120,13 +113,16 @@ func strayBinaryPath(tool Tool, state ToolState) string {
 	case BackendVendor, BackendSource:
 		// Vendor installers and source builds place the binary in the
 		// user install directory, overwriting a stray discovered there.
-		if strings.Contains(filepath.ToSlash(path), "/.local/bin/") {
+		if tool.VendorPath == "" && strings.Contains(filepath.ToSlash(path), "/.local/bin/") {
 			return ""
 		}
 		return path
 	default:
-		// mise and uv keep managed copies under their own directories,
-		// never at the discovered external path.
+		// A shim serves whatever mise manages, so it now runs the new copy.
+		// Any other copy stays: mise and uv keep theirs elsewhere.
+		if strings.Contains(filepath.ToSlash(path), "/mise/shims/") {
+			return ""
+		}
 		return path
 	}
 }
@@ -149,19 +145,19 @@ func (p ActionPlan) NeedsSudo() bool {
 		if step.Sudo {
 			return true
 		}
-		if p.RemoveStrays && step.StrayBinaryPath != "" && RemovalNeedsSudo(step.StrayBinaryPath) {
+		if p.RemoveStrays && step.StrayRemovable() && RemovalNeedsSudo(step.StrayBinaryPath) {
 			return true
 		}
 	}
 	return false
 }
 
-// StraySteps returns the steps whose stray binaries the plan knows
-// about, in execution order.
+// StraySteps returns the steps whose stray binaries may be deleted, in
+// execution order.
 func (p ActionPlan) StraySteps() []PlanStep {
 	var strays []PlanStep
 	for _, step := range p.Steps() {
-		if step.StrayBinaryPath != "" {
+		if step.StrayRemovable() {
 			strays = append(strays, step)
 		}
 	}
@@ -273,11 +269,8 @@ func DefaultInstallCommand(t Tool) string {
 
 // DefaultUpdateCommand synthesizes the canonical update command for a backend.
 func DefaultUpdateCommand(t Tool) string {
-	if t.IsSynthCity() {
-		return "mise --cd / upgrade " + ShellQuotePath(miseSpec(t))
-	}
-	if t.RequiresGlobalMiseOwnership() {
-		return "mise upgrade --global " + miseSpec(t)
+	if t.UsesGlobalMise() {
+		return "mise upgrade --global " + ShellQuotePath(miseSpec(t))
 	}
 	switch t.Backend {
 	case BackendMiseAqua, BackendMiseUbi, BackendMiseGitHub, BackendMiseNPM:
@@ -435,14 +428,11 @@ func BuildActionPlan(
 			}
 		}
 
-		// A standalone binary has no other manager, so it can be adopted or
-		// removed; an external runtime stays with whoever installed it.
-		adoptable := !tool.Runtime && state.Provenance == ProvenanceExternal
-		if state.Provenance == ProvenanceUnverified ||
-			(tool.RequiresGlobalMiseOwnership() && action != ActionInstall &&
-				state.Provenance != ProvenanceMise && !adoptable) {
+		owner := state.InstalledBy()
+		managed := tool.Rules(owner).Update
+		if reason := blockedReason(tool, state, action); reason != "" {
 			step.FromVersion = state.InstalledVersion
-			step.Blocked = "could not verify ownership of this installation; use its original installer"
+			step.Blocked = reason
 			switch action {
 			case ActionInstall:
 				installs = append(installs, step)
@@ -463,7 +453,7 @@ func BuildActionPlan(
 			step.FromVersion = state.InstalledVersion
 			step.ToVersion = state.LatestVersion
 			step.Command = tool.UpdateCommand()
-			if !state.ManagedByBackend(tool.Backend) {
+			if !managed {
 				// The backend does not own the discovered binary, so its
 				// upgrade-only command would change nothing. Adopt the
 				// tool by running the install command instead.
@@ -471,6 +461,7 @@ func BuildActionPlan(
 				step.Command = tool.InstallCommand()
 				step.StrayBinaryPath = strayBinaryPath(tool, state)
 				step.StrayRemoval = state.RemovalCommand
+				step.StrayOwner = owner
 			}
 			if state.LegacySpec != "" {
 				step.Migrate = true
@@ -490,35 +481,19 @@ func BuildActionPlan(
 			step.LegacySpec = state.LegacySpec
 			step.FromVersion = state.InstalledVersion
 			step.Command = tool.RemoveCommand()
-			if !state.ManagedByBackend(tool.Backend) {
+			if !managed {
 				// The backend's remove command cannot uninstall what it
-				// never installed (mise unuse / apt --only-upgrade style
-				// no-ops). An external binary is deleted directly; an
-				// install owned by a different manager is blocked so the
-				// user removes it with that manager instead.
-				if state.Provenance == ProvenanceExternal && state.BinaryPath != "" {
-					step.RemovePath = state.BinaryPath
-					step.Command = RemovalCommand(state.BinaryPath)
-					if state.RemovalCommand != "" {
-						step.Command = state.RemovalCommand
-					}
-					step.Sudo = step.Sudo || RemovalNeedsSudo(state.BinaryPath)
-				} else {
-					detail := state.ProvenanceDetail
-					if detail == "" {
-						detail = state.BinaryPath
-					}
-					step.Blocked = fmt.Sprintf("installed via %s (%s), not %s; remove it with its own manager",
-						state.Provenance, detail, tool.Backend)
-					step.Command = ""
-				}
+				// never installed, so remove the copy itself.
+				step.RemovePath = state.BinaryPath
+				step.Command = removalFor(owner, state.BinaryPath, state.RemovalCommand)
+				step.Sudo = step.Sudo || RemovalNeedsSudo(state.BinaryPath)
 			}
 			removals = append(removals, step)
 		default:
 			continue
 		}
 
-		if step.Blocked == "" && step.RemovePath == "" && tool.Backend.RequiresMise() {
+		if step.RemovePath == "" && tool.Backend.RequiresMise() {
 			requiresMise = true
 		}
 	}
@@ -546,6 +521,27 @@ func BuildActionPlan(
 	}
 
 	return plan
+}
+
+// blockedReason returns why the owner of the installed copy rules an action out,
+// or "" when it is allowed.
+func blockedReason(tool Tool, state ToolState, action DesiredAction) string {
+	if tool.allows(action, state) {
+		return ""
+	}
+	owner := state.InstalledBy()
+	detail := state.ProvenanceDetail
+	if detail == "" {
+		detail = state.BinaryPath
+	}
+	switch owner {
+	case OwnerMiseProject:
+		return detail
+	case OwnerUnknown:
+		return fmt.Sprintf("not installed through %s, so use its original installer: %s", tool.Backend, detail)
+	default:
+		return fmt.Sprintf("owned by %s, not %s: %s", owner.Label(), tool.Backend, detail)
+	}
 }
 
 func sortPlanSteps(steps []PlanStep) []PlanStep {

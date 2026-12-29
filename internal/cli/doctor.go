@@ -233,7 +233,7 @@ func (opts *options) collectRuntimes(ctx context.Context) (statuses []runtimeSta
 			InstalledVersion: state.InstalledVersion,
 			LatestVersion:    state.LatestVersion,
 			Outdated:         state.IsMiseOutdated(),
-			Managed:          state.Provenance == domain.ProvenanceMise,
+			Managed:          state.InstalledBy() == domain.OwnerMise,
 		})
 	}
 	return statuses
@@ -317,7 +317,7 @@ func (opts *options) shellIntegrationWarning(states map[string]domain.ToolState)
 	}
 	anyMise := false
 	for _, state := range states {
-		if state.Provenance == domain.ProvenanceMise {
+		if state.InstalledBy() == domain.OwnerMise {
 			anyMise = true
 			break
 		}

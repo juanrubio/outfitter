@@ -560,7 +560,7 @@ func TestPlanReviewWarnsAboutStrayBinaries(t *testing.T) {
 	}
 	state := m.states["tmux"]
 	state.BinaryPath = "/usr/local/bin/tmux"
-	state.Provenance = domain.ProvenanceExternal
+	state.Provenance, state.Owner = domain.ProvenanceExternal, domain.OwnerStandalone
 	m.states["tmux"] = state
 	m.actions = map[string]domain.DesiredAction{"tmux": domain.ActionUpdate}
 	m.rebuildPlan()
@@ -656,7 +656,7 @@ func TestShadowSweepHeaderAndKey(t *testing.T) {
 	} {
 		state := m.states[id]
 		state.ShadowedBy = shadow
-		state.ShadowVersion = "0.0.1"
+		state.ShadowVersion, state.ShadowOwner = "0.0.1", domain.OwnerStandalone
 		m.states[id] = state
 	}
 
@@ -696,7 +696,7 @@ func TestShadowSweepHeaderAndKey(t *testing.T) {
 	// A system path detours through the sudo pre-flight first.
 	state := m.states["tig"]
 	state.ShadowedBy = "/usr/local/bin/tig"
-	state.ShadowVersion = "2.5.2"
+	state.ShadowVersion, state.ShadowOwner = "2.5.2", domain.OwnerStandalone
 	m.states["tig"] = state
 	swept = nil
 	pressKey(m, 'S', "S")
@@ -727,7 +727,7 @@ func TestPlanReviewUnmanagedRemovals(t *testing.T) {
 	}
 	tmux := m.states["tmux"]
 	tmux.BinaryPath = "/usr/local/bin/tmux"
-	tmux.Provenance = domain.ProvenanceExternal
+	tmux.Provenance, tmux.Owner = domain.ProvenanceExternal, domain.OwnerStandalone
 	m.states["tmux"] = tmux
 	dust := m.states["dust"]
 	dust.BinaryPath = "/usr/bin/dust"
@@ -745,7 +745,7 @@ func TestPlanReviewUnmanagedRemovals(t *testing.T) {
 	for _, marker := range []string{
 		"sudo rm /usr/local/bin/tmux",
 		"cannot remove",
-		"installed via apt",
+		"owned by APT",
 	} {
 		if !strings.Contains(screen, marker) {
 			t.Errorf("plan screen missing %q", marker)
@@ -923,11 +923,11 @@ func TestInspectorWarnsAboutShadowedInstall(t *testing.T) {
 		t.Fatal("no selected tool")
 	}
 	state := m.states[tool.ID]
-	state.ShadowedBy = "/usr/bin/" + tool.Binary
-	state.ShadowVersion = "0.0.1"
+	state.ShadowedBy = "/usr/local/bin/" + tool.Binary
+	state.ShadowVersion, state.ShadowOwner = "0.0.1", domain.OwnerStandalone
 	m.states[tool.ID] = state
 	screen := m.View().Content
-	for _, want := range []string{"Shadowed by /usr/bin/", "sudo rm /usr/bin/"} {
+	for _, want := range []string{"Shadowed by /usr/local/bin/", "sudo rm /usr/local/bin/"} {
 		if !strings.Contains(screen, want) {
 			t.Fatalf("inspector missing %q:\n%s", want, screen)
 		}

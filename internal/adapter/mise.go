@@ -82,9 +82,7 @@ func (a *Adapter) miseCommands(step domain.PlanStep) ([]CommandSpec, error) {
 			if step.LegacySpec != "" {
 				specs = append(specs, miseSpecCommand(mise, "unuse", "--global", step.LegacySpec))
 			}
-		} else if step.Tool.IsSynthCity() {
-			specs = append(specs, miseSpecCommand(mise, "--cd", "/", "upgrade", spec))
-		} else if step.Tool.RequiresGlobalMiseOwnership() {
+		} else if step.Tool.UsesGlobalMise() {
 			specs = append(specs, miseSpecCommand(mise, "upgrade", "--global", spec))
 		} else {
 			specs = append(specs, miseSpecCommand(mise, "upgrade", spec))

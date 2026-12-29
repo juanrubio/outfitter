@@ -184,7 +184,7 @@ type Model struct {
 	pendingShadowSweep bool
 	onRemoveShadows    func(paths []string) (removed []string, err error)
 	// shadowOwner looks up again who owns a copy just before it is deleted.
-	shadowOwner     func(path string) string
+	shadowOwner     func(tool domain.Tool, path string) domain.Owner
 	appVersion      string
 	homeDir         string
 	selfState       engine.SelfState
@@ -334,7 +334,7 @@ func NewModel(opts Options) (*Model, error) {
 	}
 	if !opts.Demo && m.autoRefresh && m.onRefresh == nil && m.onRemoveShadows == nil {
 		m.onRemoveShadows = engine.RemoveShadowedBinaries
-		m.shadowOwner = engine.NewInspector("").ShadowOwner
+		m.shadowOwner = engine.NewInspector("").OwnerOf
 	}
 	if !opts.Demo && m.autoRefresh && m.onRefresh == nil && m.miseInstalled && m.shellWarning == "" {
 		setup := &engine.ShellSetup{}
@@ -864,7 +864,7 @@ func (m *Model) updatePlanKey(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.beginExecution()
 	case "s":
 		if len(m.plan.StraySteps()) == 0 {
-			m.notice = "No stray binaries in this plan"
+			m.notice = "No stray binaries to remove in this plan"
 		} else {
 			m.removeStrays = !m.removeStrays
 			m.rebuildPlan()
@@ -1188,7 +1188,7 @@ func (m *Model) shadowEntries() []shadowEntry {
 func removableShadows(entries []shadowEntry) []shadowEntry {
 	removable := make([]shadowEntry, 0, len(entries))
 	for _, entry := range entries {
-		if entry.state.ShadowRemovable() {
+		if entry.state.ShadowRemovable(entry.tool) {
 			removable = append(removable, entry)
 		}
 	}
@@ -1293,8 +1293,8 @@ func (m *Model) updateShadowsKey(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	default:
 		if key.String() == " " || key.String() == "space" || key.Key().Code == tea.KeySpace {
 			focused := entries[m.shadowCursor]
-			if !focused.state.ShadowRemovable() {
-				m.notice = focused.tool.Name + " is " + focused.state.ShadowAdvice()
+			if !focused.state.ShadowRemovable(focused.tool) {
+				m.notice = focused.tool.Name + " is " + focused.state.ShadowAdvice(focused.tool)
 				return m, nil
 			}
 			id := focused.tool.ID
@@ -1350,25 +1350,25 @@ func (m *Model) handleShadowSudoVerified(msg shadowSudoVerifiedMsg) (tea.Model, 
 	return m, nil
 }
 
-// recheckShadowOwners looks again at the selected copies of tools that only the
-// global mise config may manage. The state on screen can come from the cache, so
-// another manager may have taken a copy over since. It returns how many are no
-// longer Outfitter's to remove; those stay reported.
+// recheckShadowOwners looks again at who owns the selected copies. The state on
+// screen can come from the cache, so another manager may have taken a copy over
+// since. Copies with a new owner are deselected and stay reported; it returns
+// how many there are.
 func (m *Model) recheckShadowOwners() int {
 	if m.shadowOwner == nil {
 		return 0
 	}
 	changed := 0
 	for _, entry := range m.selectedShadowEntries() {
-		if !entry.tool.RequiresGlobalMiseOwnership() {
-			continue
+		owner := m.shadowOwner(entry.tool, entry.state.ShadowedBy)
+		if owner == "" || owner == entry.state.ShadowOwner {
+			continue // gone already, or unchanged
 		}
-		if owner := m.shadowOwner(entry.state.ShadowedBy); owner != "" {
-			state := entry.state
-			state.ShadowOwner = owner
-			m.states[entry.tool.ID] = state
-			changed++
-		}
+		state := entry.state
+		state.ShadowOwner = owner
+		m.states[entry.tool.ID] = state
+		m.shadowSelected[entry.tool.ID] = false
+		changed++
 	}
 	return changed
 }
@@ -1388,7 +1388,8 @@ func (m *Model) runShadowSweep() {
 		return
 	}
 	if m.onRemoveShadows == nil {
-		m.notice = "Remove manually: $ " + domain.RemovalCommand(paths[0])
+		entry := m.selectedShadowEntries()[0]
+		m.notice = "Remove manually: $ " + entry.state.ShadowRemovalCommand(entry.tool)
 		return
 	}
 	removed, err := m.onRemoveShadows(paths)

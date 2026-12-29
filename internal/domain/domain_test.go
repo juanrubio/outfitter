@@ -159,29 +159,33 @@ func TestToolState(t *testing.T) {
 // TestOwnedShadowIsNeverOfferedForRemoval covers a copy that belongs to
 // another manager: it is reported, but no surface may offer to delete it.
 func TestOwnedShadowIsNeverOfferedForRemoval(t *testing.T) {
+	omp := domain.Tool{ID: "omp", Binary: "omp", Backend: domain.BackendMiseGitHub, GlobalOnly: true}
 	owned := domain.ToolState{
 		ShadowedBy:     "/home/u/.nvm/versions/node/v20/bin/omp",
-		ShadowOwner:    "npm",
+		ShadowOwner:    domain.OwnerNPM,
 		RemovalCommand: "/home/u/.nvm/versions/node/v20/bin/npm uninstall -g omp",
 	}
-	if owned.ShadowRemovable() {
+	if owned.ShadowRemovable(omp) {
 		t.Error("ShadowRemovable() = true for a copy npm owns")
 	}
-	if got := owned.ShadowRemovalCommand(); got != "" {
+	if got := owned.ShadowRemovalCommand(omp); got != "" {
 		t.Errorf("ShadowRemovalCommand() = %q, want none", got)
 	}
-	if got, want := owned.ShadowAdvice(), "owned by npm, so Outfitter won't remove it"; got != want {
+	if got, want := owned.ShadowAdvice(omp), "owned by npm, so Outfitter won't remove it"; got != want {
 		t.Errorf("ShadowAdvice() = %q, want %q", got, want)
 	}
 
-	standalone := domain.ToolState{ShadowedBy: "/home/u/.local/bin/omp"}
-	if !standalone.ShadowRemovable() {
+	standalone := domain.ToolState{ShadowedBy: "/home/u/.local/bin/omp", ShadowOwner: domain.OwnerStandalone}
+	if !standalone.ShadowRemovable(omp) {
 		t.Error("ShadowRemovable() = false for a standalone copy")
 	}
-	if got, want := standalone.ShadowAdvice(), "remove: $ rm /home/u/.local/bin/omp"; got != want {
+	if got, want := standalone.ShadowAdvice(omp), "remove: $ rm /home/u/.local/bin/omp"; got != want {
 		t.Errorf("ShadowAdvice() = %q, want %q", got, want)
 	}
-	if (domain.ToolState{}).ShadowRemovable() {
+	if (domain.ToolState{ShadowedBy: "/home/u/.local/bin/omp"}).ShadowRemovable(omp) {
+		t.Error("ShadowRemovable() = true for a copy whose owner was never looked up")
+	}
+	if (domain.ToolState{ShadowOwner: domain.OwnerStandalone}).ShadowRemovable(omp) {
 		t.Error("ShadowRemovable() = true without a shadow")
 	}
 }
@@ -192,14 +196,15 @@ func TestShadowRemovalCommand(t *testing.T) {
 		shadowedBy string
 		want       string
 	}{
-		{"system path needs sudo", "/usr/bin/dust", "sudo rm /usr/bin/dust"},
+		{"system path needs sudo", "/usr/local/bin/dust", "sudo rm /usr/local/bin/dust"},
 		{"home path needs no sudo", "/home/u/.local/bin/dust", "rm /home/u/.local/bin/dust"},
 		{"empty", "", ""},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			state := domain.ToolState{ShadowedBy: test.shadowedBy}
-			if got := state.ShadowRemovalCommand(); got != test.want {
+			state := domain.ToolState{ShadowedBy: test.shadowedBy, ShadowOwner: domain.OwnerStandalone}
+			dust := domain.Tool{ID: "dust", Binary: "dust", Backend: domain.BackendMiseAqua}
+			if got := state.ShadowRemovalCommand(dust); got != test.want {
 				t.Fatalf("ShadowRemovalCommand() = %q, want %q", got, test.want)
 			}
 		})
@@ -478,6 +483,7 @@ func TestDiscoveredRemovalCommandFlowsToPlan(t *testing.T) {
 		InstalledVersion: "1.0.91", LatestVersion: "1.0.98",
 		BinaryPath:     "/home/u/.nvm/versions/node/v24/bin/copilot",
 		Provenance:     domain.ProvenanceExternal,
+		Owner:          domain.OwnerNPM,
 		RemovalCommand: "/home/u/.nvm/versions/node/v24/bin/npm uninstall -g --prefix /home/u/.nvm/versions/node/v24 @github/copilot",
 	}
 	states := map[string]domain.ToolState{tool.ID: state}
@@ -501,10 +507,10 @@ func TestDiscoveredRemovalCommandFlowsToPlan(t *testing.T) {
 	}
 
 	shadowed := state
-	shadowed.ShadowedBy = state.BinaryPath
+	shadowed.ShadowedBy, shadowed.ShadowOwner = state.BinaryPath, domain.OwnerNPM
 	shadowed.ShadowVersion = state.InstalledVersion
 	shadowed.InstalledVersion = "1.0.98"
-	if got := shadowed.ShadowRemovalCommand(); got != state.RemovalCommand {
+	if got := shadowed.ShadowRemovalCommand(tool); got != state.RemovalCommand {
 		t.Errorf("ShadowRemovalCommand() = %q, want discovered %q", got, state.RemovalCommand)
 	}
 }
@@ -513,9 +519,10 @@ func TestDiscoveredRemovalCommandFlowsToPlan(t *testing.T) {
 // also triggers for opted-in stray removals in system directories.
 func TestActionPlanNeedsSudoCoversStrayRemoval(t *testing.T) {
 	step := domain.PlanStep{
-		Tool:            domain.Tool{ID: "lazygit"},
+		Tool:            domain.Tool{ID: "lazygit", Backend: domain.BackendMiseAqua},
 		Action:          domain.ActionUpdate,
 		StrayBinaryPath: "/usr/local/bin/lazygit",
+		StrayOwner:      domain.OwnerStandalone,
 	}
 	plan := domain.ActionPlan{Updates: []domain.PlanStep{step}}
 	if plan.NeedsSudo() {
@@ -544,20 +551,19 @@ func TestBuildActionPlanRemoveUnmanaged(t *testing.T) {
 		wantBlocked bool
 	}{
 		{
-			name: "external npm-global binary is deleted directly",
+			name: "npm copy without a way to uninstall it is blocked",
 			tool: domain.Tool{ID: "gemini-cli", Binary: "gemini", Backend: domain.BackendMiseNPM, Package: "@google/gemini-cli"},
 			state: domain.ToolState{
-				InstalledVersion: "0.43.0", Provenance: domain.ProvenanceExternal,
+				InstalledVersion: "0.43.0", Provenance: domain.ProvenanceExternal, Owner: domain.OwnerNPM,
 				BinaryPath: "/home/u/.nvm/versions/node/v24/bin/gemini",
 			},
-			wantRemove:  "/home/u/.nvm/versions/node/v24/bin/gemini",
-			wantCommand: "rm /home/u/.nvm/versions/node/v24/bin/gemini",
+			wantBlocked: true,
 		},
 		{
 			name: "external system binary deletes with sudo",
 			tool: domain.Tool{ID: "tig", Binary: "tig", Backend: domain.BackendAPT, Package: "tig"},
 			state: domain.ToolState{
-				InstalledVersion: "2.5.2", Provenance: domain.ProvenanceExternal,
+				InstalledVersion: "2.5.2", Provenance: domain.ProvenanceExternal, Owner: domain.OwnerStandalone,
 				BinaryPath: "/usr/local/bin/tig",
 			},
 			wantRemove:  "/usr/local/bin/tig",
@@ -623,6 +629,7 @@ func TestBuildActionPlanStrayBinaries(t *testing.T) {
 		name       string
 		tool       domain.Tool
 		provenance domain.Provenance
+		owner      domain.Owner
 		binaryPath string
 		wantStray  string
 		wantRemove string
@@ -631,14 +638,16 @@ func TestBuildActionPlanStrayBinaries(t *testing.T) {
 			name:       "mise tool stray in /usr/bin",
 			tool:       domain.Tool{ID: "dust", Binary: "dust", Backend: domain.BackendMiseAqua, Package: "bootandy/dust"},
 			provenance: domain.ProvenanceExternal,
+			owner:      domain.OwnerUnknown,
 			binaryPath: "/usr/bin/dust",
 			wantStray:  "/usr/bin/dust",
-			wantRemove: "sudo rm /usr/bin/dust",
+			wantRemove: "",
 		},
 		{
 			name:       "mise tool stray in /usr/local/bin",
 			tool:       domain.Tool{ID: "broot", Binary: "broot", Backend: domain.BackendMiseUbi, Package: "Canop/broot"},
 			provenance: domain.ProvenanceExternal,
+			owner:      domain.OwnerStandalone,
 			binaryPath: "/usr/local/bin/broot",
 			wantStray:  "/usr/local/bin/broot",
 			wantRemove: "sudo rm /usr/local/bin/broot",
@@ -647,6 +656,7 @@ func TestBuildActionPlanStrayBinaries(t *testing.T) {
 			name:       "apt tool stray outside system dirs",
 			tool:       domain.Tool{ID: "tig", Binary: "tig", Backend: domain.BackendAPT, Package: "tig"},
 			provenance: domain.ProvenanceExternal,
+			owner:      domain.OwnerStandalone,
 			binaryPath: "/usr/local/bin/tig",
 			wantStray:  "/usr/local/bin/tig",
 			wantRemove: "sudo rm /usr/local/bin/tig",
@@ -660,12 +670,13 @@ func TestBuildActionPlanStrayBinaries(t *testing.T) {
 			wantRemove: "",
 		},
 		{
-			name:       "npm tool stray under nvm needs no sudo",
+			name:       "npm tool stray under nvm is not deleted without npm",
 			tool:       domain.Tool{ID: "codex", Binary: "codex", Backend: domain.BackendMiseNPM, Package: "@openai/codex"},
 			provenance: domain.ProvenanceExternal,
+			owner:      domain.OwnerNPM,
 			binaryPath: "/home/u/.nvm/versions/node/v24/bin/codex",
 			wantStray:  "/home/u/.nvm/versions/node/v24/bin/codex",
-			wantRemove: "rm /home/u/.nvm/versions/node/v24/bin/codex",
+			wantRemove: "",
 		},
 		{
 			name:       "vendor tool in install dir is overwritten by installer",
@@ -679,17 +690,37 @@ func TestBuildActionPlanStrayBinaries(t *testing.T) {
 			name:       "vendor tool stray outside install dir",
 			tool:       domain.Tool{ID: "claude-code", Binary: "claude", Backend: domain.BackendVendor, InstallCmd: "install claude", UpdateCmd: "update claude"},
 			provenance: domain.ProvenanceExternal,
+			owner:      domain.OwnerUnknown,
 			binaryPath: "/opt/claude/bin/claude",
 			wantStray:  "/opt/claude/bin/claude",
-			wantRemove: "sudo rm /opt/claude/bin/claude",
+			wantRemove: "",
 		},
 		{
 			name:       "source tool stray outside install dir",
 			tool:       domain.Tool{ID: "quotary", Binary: "quotary", Backend: domain.BackendSource, SourceDir: "~/repos/quotary"},
 			provenance: domain.ProvenanceExternal,
+			owner:      domain.OwnerStandalone,
 			binaryPath: "/usr/local/bin/quotary",
 			wantStray:  "/usr/local/bin/quotary",
 			wantRemove: "sudo rm /usr/local/bin/quotary",
+		},
+		{
+			name:       "another mise entry's shim runs the new copy",
+			tool:       domain.Tool{ID: "dust", Binary: "dust", Backend: domain.BackendMiseAqua, Package: "bootandy/dust"},
+			provenance: domain.ProvenanceExternal,
+			owner:      domain.OwnerUnknown,
+			binaryPath: "/home/u/.local/share/mise/shims/dust",
+			wantStray:  "",
+			wantRemove: "",
+		},
+		{
+			name:       "vendor tool outside its vendor_path is a stray",
+			tool:       domain.Tool{ID: "opencode", Binary: "opencode", Backend: domain.BackendVendor, VendorPath: "~/.opencode/bin/opencode", InstallCmd: "install", UpdateCmd: "update"},
+			provenance: domain.ProvenanceExternal,
+			owner:      domain.OwnerStandalone,
+			binaryPath: "/home/u/.local/bin/opencode",
+			wantStray:  "/home/u/.local/bin/opencode",
+			wantRemove: "rm /home/u/.local/bin/opencode",
 		},
 		{
 			name:       "managed mise tool has no stray",
@@ -703,6 +734,7 @@ func TestBuildActionPlanStrayBinaries(t *testing.T) {
 			name:       "stray path with space is quoted",
 			tool:       domain.Tool{ID: "foo", Binary: "foo", Backend: domain.BackendMiseAqua, Package: "example/foo"},
 			provenance: domain.ProvenanceExternal,
+			owner:      domain.OwnerStandalone,
 			binaryPath: "/home/u/my tools/foo",
 			wantStray:  "/home/u/my tools/foo",
 			wantRemove: "rm '/home/u/my tools/foo'",
@@ -717,6 +749,7 @@ func TestBuildActionPlanStrayBinaries(t *testing.T) {
 					LatestVersion:    "2.0.0",
 					BinaryPath:       test.binaryPath,
 					Provenance:       test.provenance,
+					Owner:            test.owner,
 				},
 			}
 			actions := map[string]domain.DesiredAction{test.tool.ID: domain.ActionUpdate}
