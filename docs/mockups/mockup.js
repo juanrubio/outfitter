@@ -641,7 +641,7 @@
     grid.box(boxX, boxY, boxW, boxH, 'OUTFITTER KEYBOARD SHORTCUTS (?)', true);
 
     const pairs = [
-      ['↑ / ↓ or j / k', 'Move selection between tools in the catalog'],
+      ['↑ / ↓ or j / k', 'Move selection between tools in the catalog, or scroll a long plan'],
       ['1 / 2 / 3 / 4', 'Jump directly to Category 1 (Harnesses), 2 (AI TUIs), 3 (Terminal), 4 (Utilities)'],
       ['Tab', 'Collapse or expand the currently focused category'],
       ['Space', 'Toggle desired action for selected tool ([ ] ↔ [+], [!] → [↑] → [-], [✓] ↔ [-])'],

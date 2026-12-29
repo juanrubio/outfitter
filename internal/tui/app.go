@@ -169,6 +169,8 @@ type Model struct {
 	collapseAnchor     string
 	view               string
 	scrollOffset       int
+	planOffset         int
+	planMaxOffset      int // set when the plan is drawn
 	plan               domain.ActionPlan
 	notice             string
 	filter             filterMode
@@ -648,14 +650,14 @@ func (m *Model) updateKey(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "]":
 		m.cycleProfile()
 	case "a":
-		m.view = "plan"
+		m.openPlan()
 	case "?":
 		m.view = "help"
 	case "enter":
 		if m.width < 100 {
 			m.view = "detail"
 		} else {
-			m.view = "plan"
+			m.openPlan()
 		}
 	}
 	return m, nil
@@ -856,8 +858,25 @@ func (m *Model) updateProfilesKey(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+func (m *Model) openPlan() {
+	m.view = "plan"
+	m.planOffset = 0
+}
+
+func (m *Model) scrollPlan(lines int) {
+	m.planOffset = clampInt(m.planOffset+lines, 0, m.planMaxOffset)
+}
+
 func (m *Model) updatePlanKey(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch key.String() {
+	case "j", "down":
+		m.scrollPlan(1)
+	case "k", "up":
+		m.scrollPlan(-1)
+	case "pgdown":
+		m.scrollPlan(10)
+	case "pgup":
+		m.scrollPlan(-10)
 	case "esc", "n", "q":
 		m.view = "catalog"
 	case "enter", "y":

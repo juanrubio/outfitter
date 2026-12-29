@@ -42,7 +42,7 @@ Inside the TUI, everything is keyboard-driven and the footer always shows the ke
 
 | Key | What it does |
 |---|---|
-| `↑↓` or `j` / `k` | Move between tools |
+| `↑↓` or `j` / `k` | Move between tools, or scroll a long plan |
 | `1` – `5` | Jump to a category (`Coding Harnesses`, `AI TUIs & Personal Tools`, `Terminal & Session Management`, `Agent & CLI Utilities`, `Runtimes`) |
 | `Tab` | Collapse the current category; press it again to reopen it |
 | `p` / `]` | Choose a preset profile, or switch to the next one (`Full Desktop`, `Headless Server / VPS`, `Coding Harnesses Only`, `Minimal Core`) |

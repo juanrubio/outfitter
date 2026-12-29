@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -795,6 +797,105 @@ func TestPlanReviewShowsWholeRemovals(t *testing.T) {
 				t.Errorf("width %d: the plan doesn't show all of %q", width, step.Command)
 			}
 		}
+	}
+}
+
+// TestLongPlanScrolls covers a plan with more rows than the terminal: the user
+// confirms all of it, so all of it can be read.
+func TestLongPlanScrolls(t *testing.T) {
+	t.Setenv("NO_COLOR", "")
+	m, err := NewModel(Options{Demo: true, Width: 80, Height: 24})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.actions = map[string]domain.DesiredAction{}
+	for _, tool := range m.catalog.Tools {
+		if m.states[tool.ID].IsInstalled() {
+			m.actions[tool.ID] = domain.ActionRemove
+		}
+	}
+	m.rebuildPlan()
+	pressKey(m, 'a', "a")
+
+	hidden := regexp.MustCompile(`([↑↓]) (\d+) more lines`)
+	// read returns the plan's rows on the screen, and how many are hidden.
+	read := func() (rows []string, above, below int) {
+		content := m.View().Content
+		assertScreen(t, content, 80, 24)
+		for _, line := range strings.Split(regexp.MustCompile(`\x1b\[[0-9;:]*m`).ReplaceAllString(content, ""), "\n") {
+			_, row, inBox := strings.Cut(line, "│")
+			if !inBox {
+				continue
+			}
+			match := hidden.FindStringSubmatch(row)
+			if match == nil {
+				rows = append(rows, row)
+				continue
+			}
+			count, _ := strconv.Atoi(match[2])
+			if match[1] == "↑" {
+				above = count
+			} else {
+				below = count
+			}
+		}
+		return rows, above, below
+	}
+
+	rows, above, below := read()
+	if above != 0 || below == 0 {
+		t.Fatalf("at the top: %d hidden above, %d below", above, below)
+	}
+	total, first := len(rows)+below, rows
+	seen := strings.Join(rows, "\n")
+	for presses := 0; below > 0; presses++ {
+		if presses > total {
+			t.Fatal("the end of the plan is out of reach")
+		}
+		pressKey(m, tea.KeyDown, "")
+		rows, above, below = read()
+		if above+len(rows)+below != total {
+			t.Fatalf("%d hidden above, %d shown, %d hidden below; want %d in all", above, len(rows), below, total)
+		}
+		seen += "\n" + strings.Join(rows, "\n")
+	}
+	if strings.Trim(rows[len(rows)-1], " │") == "" {
+		t.Error("the plan ends with a blank row, which counts as a hidden line")
+	}
+	for _, step := range m.plan.Steps() {
+		if !strings.Contains(seen, "- "+step.Tool.Name) {
+			t.Errorf("%s never appears", step.Tool.Name)
+		}
+	}
+
+	// Keys pressed at the end must not have to be undone.
+	last := above
+	pressKey(m, 'j', "j")
+	pressKey(m, tea.KeyPgDown, "")
+	pressKey(m, 'k', "k")
+	if _, above, _ = read(); above != last-1 {
+		t.Errorf("one line up from the end: %d hidden above, want %d", above, last-1)
+	}
+	pressKey(m, tea.KeyPgUp, "")
+	if _, above, _ = read(); above != last-11 {
+		t.Errorf("a page up: %d hidden above, want %d", above, last-11)
+	}
+
+	// The plan opens at its top.
+	pressKey(m, tea.KeyEscape, "")
+	pressKey(m, 'a', "a")
+	if rows, _, _ = read(); !slices.Equal(rows, first) {
+		t.Errorf("reopened plan starts with %q", rows[0])
+	}
+
+	// On a terminal with just enough rows nothing is hidden, so nothing scrolls.
+	pressKey(m, tea.KeyPgDown, "")
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 24 + total - len(first) - 1})
+	for range 2 {
+		if screen := m.View().Content; hidden.MatchString(screen) || !strings.Contains(screen, "Summary:") {
+			t.Fatal("a plan that fits must be shown from its first row, without a hint")
+		}
+		pressKey(m, tea.KeyDown, "")
 	}
 }
 

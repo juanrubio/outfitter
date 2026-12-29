@@ -142,6 +142,7 @@ Pressing `a` opens the **Plan & Apply** confirmation screen before any command r
   3. **Installations (`+`)** — shows tool, target version, backend, and exact shell command.
   4. **Updates (`↑`)** — shows tool, `old → new` version diff, backend, and exact shell command.
   5. **Removals (`-`)** — highlighted in rose, with the exact shell command. A command that is too long for the row moves below it and wraps, so nothing that deletes files is cut off.
+- **`↑` / `↓`, `j` / `k`, `PgUp` / `PgDn`:** Scroll a plan that is taller than the terminal. The first or last row then says how many lines are hidden (`↓ 19 more lines`), so no step runs unseen.
 - **`Enter` / `y`:** Starts execution and transitions to the **Live Execution Progress** view.
 - **`Esc` / `n`:** Returns to the catalog without running anything.
 - **`s`:** Toggles removing stray binaries (unmanaged copies left behind by migrating updates) after applying — off by default, per plan. Only strays of steps that succeed are removed, and only if their owner allows it (same rule as in section 4.7); the others are listed with their owner.
@@ -180,7 +181,8 @@ Whether a copy can be removed depends on its owner ([product.md, section 3.4](pr
 
 | Key | Context | Action |
 | :--- | :--- | :--- |
-| `↑` / `↓` or `j` / `k` | Catalog list | Move selection between tools |
+| `↑` / `↓` or `j` / `k` | Catalog list / Plan | Move selection between tools; scroll a long plan by one line |
+| `PgUp` / `PgDn` | Catalog list / Plan | Move the selection by ten tools; scroll a long plan by ten lines |
 | `1` / `2` / `3` / `4` / `5` | Catalog list | Jump to Category 1 (Harnesses), 2 (AI TUIs), 3 (Terminal), 4 (Utilities), 5 (Runtimes) |
 | `Tab` | Catalog list | Collapse the focused category; pressing Tab again before navigating reopens the most recently collapsed category (LIFO stack). Number keys `1`–`5` also expand and jump to a category |
 | `Space` | Catalog list | Toggle selected tool (`[ ]` ↔ `[+]`, `[!]` → `[↑]` → `[-]`, `[✓]` ↔ `[-]`) |

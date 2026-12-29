@@ -354,7 +354,7 @@ func (m *Model) planReviewBox(width, height int) []string {
 	title := "DRY-RUN EXECUTION PLAN (Nothing has been modified on disk yet)"
 	titleToken := "accent"
 	lines := []string{m.boxTop(title, width, titleToken)}
-	if height < 2 {
+	if height < 3 {
 		return lines
 	}
 	innerWidth := width - 2
@@ -399,17 +399,31 @@ func (m *Model) planReviewBox(width, height int) []string {
 		content = appendStraySection(content, m.plan, innerWidth)
 	}
 
-	if len(content) > innerHeight {
-		content = content[:innerHeight]
+	for len(content) > 0 && content[len(content)-1] == nil {
+		content = content[:len(content)-1] // the blank row after the last section
 	}
-	for len(content) < innerHeight {
-		content = append(content, nil)
-	}
-	for _, spans := range content {
+	m.planMaxOffset = maxInt(len(content)-innerHeight, 0)
+	m.scrollPlan(0) // the plan or the terminal may have changed
+	for _, spans := range scrollWindow(content, m.planOffset, innerHeight) {
 		lines = append(lines, m.boxContentLine(spans, width))
 	}
 	lines = append(lines, m.boxBottom(width))
 	return lines
+}
+
+// scrollWindow returns the rows from offset on that fit into height. Where rows
+// are hidden, the first or last one says how many instead.
+func scrollWindow(content [][]span, offset, height int) [][]span {
+	end := minInt(offset+height, len(content))
+	window := make([][]span, height)
+	copy(window, content[offset:end])
+	if offset > 0 {
+		window[0] = []span{{text: fmt.Sprintf("↑ %d more lines", offset+1), token: "low", bold: true}}
+	}
+	if below := len(content) - end; below > 0 {
+		window[height-1] = []span{{text: fmt.Sprintf("↓ %d more lines · ↓ or PgDn to scroll", below+1), token: "low", bold: true}}
+	}
+	return window
 }
 
 func (m *Model) appendPlanSection(
@@ -693,8 +707,8 @@ func (m *Model) helpBox(width, height int) []string {
 	innerWidth := width - 2
 	innerHeight := height - 2
 	pairs := [][2]string{
-		{"↑ / ↓ or j / k", "Move selection between tools in the catalog"},
-		{"PgUp / PgDn", "Page selection by ten tools"},
+		{"↑ / ↓ or j / k", "Move selection between tools in the catalog, or scroll a long plan"},
+		{"PgUp / PgDn", "Page selection by ten tools, or scroll a long plan by ten lines"},
 		{"1 / 2 / 3 / 4 / 5", "Jump to Category 1 (Harnesses), 2 (AI TUIs), 3 (Terminal), 4 (Utilities), 5 (Runtimes)"},
 		{"Tab", "Collapse focused category; Tab again reopens the last collapsed (stack)"},
 		{"Space", "Toggle desired action for selected tool ([ ] ↔ [+], [!] → [↑] → [-], [✓] ↔ [-])"},
