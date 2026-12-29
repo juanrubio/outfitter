@@ -49,9 +49,14 @@ type PlanStep struct {
 	LegacySpec string `json:"legacy_spec,omitempty"`
 }
 
-// RemovalNeedsSudo reports whether deleting path requires elevated
-// privileges because it lives in a system-owned directory.
-func RemovalNeedsSudo(path string) bool {
+// NeedsSudo reports whether a removal command asks for elevated privileges.
+func NeedsSudo(command string) bool {
+	return strings.HasPrefix(command, "sudo ")
+}
+
+// inSystemDirectory reports whether deleting path requires elevated privileges
+// because it lives in a system-owned directory.
+func inSystemDirectory(path string) bool {
 	for _, systemPrefix := range []string{"/usr/", "/bin/", "/sbin/", "/opt/"} {
 		if strings.HasPrefix(path, systemPrefix) {
 			return true
@@ -68,7 +73,7 @@ func RemovalCommand(path string) string {
 		return ""
 	}
 	prefix := "rm "
-	if RemovalNeedsSudo(path) {
+	if inSystemDirectory(path) {
 		prefix = "sudo rm "
 	}
 	return prefix + ShellQuotePath(path)
@@ -145,7 +150,7 @@ func (p ActionPlan) NeedsSudo() bool {
 		if step.Sudo {
 			return true
 		}
-		if p.RemoveStrays && step.StrayRemovable() && RemovalNeedsSudo(step.StrayBinaryPath) {
+		if p.RemoveStrays && NeedsSudo(step.StrayRemovalCommand()) {
 			return true
 		}
 	}
@@ -486,7 +491,7 @@ func BuildActionPlan(
 				// never installed, so remove the copy itself.
 				step.RemovePath = state.BinaryPath
 				step.Command = removalFor(owner, state.BinaryPath, state.RemovalCommand)
-				step.Sudo = step.Sudo || RemovalNeedsSudo(state.BinaryPath)
+				step.Sudo = step.Sudo || NeedsSudo(step.Command)
 			}
 			removals = append(removals, step)
 		default:

@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 
 	"github.com/juanrubio/outfitter/internal/domain"
 )
@@ -18,9 +19,8 @@ var (
 	sudoRemoveFile = func(path string) error {
 		return exec.Command("sudo", "rm", "--", path).Run() //nolint:gosec // path comes from discovered tool state, shown to the user before confirming
 	}
-	npmUninstallFile = func(npmPath, prefix, pkg string, sudo bool) error {
-		args := npmUninstallArgs(npmPath, prefix, pkg, sudo)
-		return exec.Command(args[0], args[1:]...).Run() //nolint:gosec // npm path, prefix, and package are derived from the discovered install layout
+	runNPM = func(command []string) error {
+		return exec.Command(command[0], command[1:]...).Run() //nolint:gosec // npm path, prefix, and package are derived from the discovered install layout
 	}
 )
 
@@ -59,29 +59,44 @@ func npmGlobalInstall(binaryPath, resolvedPath string) (npmPath, prefix, pkg str
 
 // npmRemovalCommand returns the npm command that uninstalls the package behind
 // binaryPath, or "" when npm did not install it or that npm is gone.
-func npmRemovalCommand(binaryPath, resolvedPath string, stat func(string) (os.FileInfo, error)) string {
+//
+// Root never runs npm for us: npm starts whichever Node comes first on PATH and
+// reads several config files, and others may be able to change those. When the
+// user can't change npm's directories the command is "" too, and hint is what
+// the user can run.
+func npmRemovalCommand(
+	binaryPath, resolvedPath string,
+	stat func(string) (os.FileInfo, error),
+	writable func(string) bool,
+) (command, hint string) {
 	npmPath, prefix, pkg, ok := npmGlobalInstall(binaryPath, resolvedPath)
 	if !ok {
-		return ""
+		return "", ""
 	}
 	if _, err := stat(npmPath); err != nil {
-		return ""
+		return "", ""
 	}
-	args := npmUninstallArgs(npmPath, prefix, pkg, domain.RemovalNeedsSudo(binaryPath))
+	args := npmUninstallArgs(npmPath, prefix, pkg)
 	for index, arg := range args {
 		args[index] = domain.ShellQuotePath(arg)
 	}
-	return strings.Join(args, " ")
+	command = strings.Join(args, " ")
+	if !writable(filepath.Dir(binaryPath)) || !writable(filepath.Join(prefix, "lib", "node_modules")) {
+		return "", "sudo " + command
+	}
+	return command, ""
 }
 
 // npmUninstallArgs is the command that uninstalls a package. The user sees the
 // same one that runs.
-func npmUninstallArgs(npmPath, prefix, pkg string, sudo bool) []string {
-	args := []string{npmPath, "uninstall", "-g", "--prefix", prefix, pkg}
-	if sudo {
-		return append([]string{"sudo"}, args...)
-	}
-	return args
+func npmUninstallArgs(npmPath, prefix, pkg string) []string {
+	return []string{npmPath, "uninstall", "-g", "--prefix", prefix, pkg}
+}
+
+// writable reports whether this process may change what is in a directory.
+func writable(dir string) bool {
+	const writeAccess = 2 // W_OK
+	return syscall.Access(dir, writeAccess) == nil
 }
 
 // resolvePathLinks follows symlinks from path as far as possible.
@@ -115,7 +130,7 @@ func RemoveShadowedBinaries(paths []string) (removed []string, err error) {
 		if npmPath, prefix, pkg, ok := npmGlobalInstall(path, resolvePathLinks(path)); ok {
 			// npm owns the file, so it is never deleted directly: that would
 			// leave the package behind.
-			if err := npmUninstallFile(npmPath, prefix, pkg, domain.RemovalNeedsSudo(path)); err != nil {
+			if err := runNPM(npmUninstallArgs(npmPath, prefix, pkg)); err != nil {
 				failures = append(failures, fmt.Errorf("%s: npm uninstall %s: %w", path, pkg, err))
 			} else if _, statErr := os.Lstat(path); statErr == nil {
 				// npm exits 0 when it finds nothing in the prefix.

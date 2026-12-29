@@ -718,6 +718,18 @@ func TestShadowSweepHeaderAndKey(t *testing.T) {
 	if len(swept) != 1 || swept[0] != "/usr/local/bin/tig" {
 		t.Fatalf("swept after sudo = %v, want [/usr/local/bin/tig]", swept)
 	}
+
+	// An npm that runs as the user needs no password, wherever it is.
+	state = m.states["gemini-cli"]
+	state.ShadowedBy, state.ShadowVersion, state.ShadowOwner = "/usr/local/bin/gemini", "0.1.0", domain.OwnerNPM
+	state.RemovalCommand = "/usr/local/bin/npm uninstall -g --prefix /usr/local @google/gemini-cli"
+	m.states["gemini-cli"] = state
+	swept = nil
+	pressKey(m, 'S', "S")
+	_, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	if m.pendingShadowSweep || len(swept) != 1 || swept[0] != "/usr/local/bin/gemini" {
+		t.Fatalf("pending = %v, swept = %v, want the npm copy removed without sudo", m.pendingShadowSweep, swept)
+	}
 }
 
 // TestPlanReviewUnmanagedRemovals verifies the Plan & Apply review shows

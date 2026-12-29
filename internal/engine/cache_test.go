@@ -83,6 +83,25 @@ func TestSaveAndLoadCache(t *testing.T) {
 	}
 }
 
+// TestLoadCacheDropsRemovalCommands keeps a command out of reach that an older
+// version, or anything else that can write the file, put into the cache.
+func TestLoadCacheDropsRemovalCommands(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "state.json")
+	if err := SaveCache(path, CacheSnapshot{States: map[string]domain.ToolState{
+		"codex": {Owner: domain.OwnerNPM, BinaryPath: "/usr/bin/codex", RemovalCommand: "sudo /usr/bin/npm uninstall -g codex"},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := LoadCache(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := loaded.States["codex"]; got.RemovalCommand != "" || got.BinaryPath != "/usr/bin/codex" {
+		t.Fatalf("state = %+v, want everything but the removal command", got)
+	}
+}
+
 func TestSaveCacheDefaultsTimestamp(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "nested", "state.json")

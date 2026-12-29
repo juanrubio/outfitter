@@ -1322,10 +1322,10 @@ func (m *Model) shadowedPaths() []string {
 }
 
 // beginShadowSweep runs the confirmed selective sweep, detouring through
-// the sudo pre-flight when any selected shadow lives in a system directory.
+// the sudo pre-flight when removing any selected shadow needs it.
 func (m *Model) beginShadowSweep() (tea.Model, tea.Cmd) {
-	for _, path := range m.selectedShadowPaths() {
-		if domain.RemovalNeedsSudo(path) {
+	for _, entry := range m.selectedShadowEntries() {
+		if domain.NeedsSudo(entry.state.ShadowRemovalCommand(entry.tool)) {
 			m.pendingShadowSweep = true
 			m.notice = "Verifying sudo credentials before removing shadowed binaries…"
 			return m, tea.ExecProcess(adapter.VerifySudoCommand(), func(err error) tea.Msg {

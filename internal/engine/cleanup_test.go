@@ -5,6 +5,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -34,31 +36,57 @@ func TestRemovalCommandForNPMGlobal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := npmRemovalCommand(binPath, resolved, os.Stat)
+	yes := func(string) bool { return true }
 	// The prefix must be pinned: an npm shim derives its global prefix
 	// from whichever node the environment resolves, and silently
 	// uninstalls from the wrong tree (exit 0, "up to date") otherwise.
 	want := npmPath + " uninstall -g --prefix " + dir + " @github/copilot"
-	if got != want {
-		t.Errorf("npmRemovalCommand(scoped) = %q, want %q", got, want)
+	if got, hint := npmRemovalCommand(binPath, resolved, os.Stat, yes); got != want || hint != "" {
+		t.Errorf("npmRemovalCommand(scoped) = %q, %q, want %q", got, hint, want)
+	}
+
+	// Root must never run an npm for us, so a tree that the user can't change
+	// is left alone, and the user sees the command instead.
+	for _, readOnly := range []string{filepath.Join(dir, "bin"), filepath.Join(dir, "lib", "node_modules")} {
+		writable := func(path string) bool { return path != readOnly }
+		got, hint := npmRemovalCommand(binPath, resolved, os.Stat, writable)
+		if got != "" || hint != "sudo "+want {
+			t.Errorf("with %s read-only: %q, %q, want only the hint", readOnly, got, hint)
+		}
 	}
 
 	plain := filepath.Join(dir, "dust")
 	writeTestFile(t, plain, "binary", 0o755)
-	if got := npmRemovalCommand(plain, plain, os.Stat); got != "" {
-		t.Errorf("npmRemovalCommand(plain) = %q, want none", got)
+	if got, hint := npmRemovalCommand(plain, plain, os.Stat, yes); got+hint != "" {
+		t.Errorf("npmRemovalCommand(plain) = %q, %q, want none", got, hint)
 	}
 	if err := os.Remove(npmPath); err != nil {
 		t.Fatal(err)
 	}
-	if got := npmRemovalCommand(binPath, resolved, os.Stat); got != "" {
-		t.Errorf("npmRemovalCommand without that npm = %q, want none", got)
+	if got, hint := npmRemovalCommand(binPath, resolved, os.Stat, yes); got+hint != "" {
+		t.Errorf("npmRemovalCommand without that npm = %q, %q, want none", got, hint)
 	}
+}
 
-	exists := func(string) (os.FileInfo, error) { return nil, nil }
-	system := npmRemovalCommand("/usr/bin/codex", "/usr/lib/node_modules/@openai/codex/bin/codex.js", exists)
-	if want := "sudo /usr/bin/npm uninstall -g --prefix /usr @openai/codex"; system != want {
-		t.Errorf("npmRemovalCommand(system) = %q, want %q", system, want)
+// TestShownNPMCommandIsTheOneThatRuns uses a script in place of npm that
+// records how it was called.
+func TestShownNPMCommandIsTheOneThatRuns(t *testing.T) {
+	dir := t.TempDir()
+	binPath, npmPath := npmCopilotFixture(t, dir)
+	record := filepath.Join(dir, "record")
+	writeTestFile(t, npmPath, "#!/bin/sh\necho \"$0 $*\" > '"+record+"'\nrm '"+binPath+"'\n", 0o755)
+	shown, _ := npmRemovalCommand(binPath, resolvePathLinks(binPath), os.Stat, writable)
+
+	removed, err := RemoveShadowedBinaries([]string{binPath})
+	if err != nil || len(removed) != 1 {
+		t.Fatalf("removed = %v, err = %v", removed, err)
+	}
+	ran, err := os.ReadFile(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.TrimSpace(string(ran)); got != shown {
+		t.Fatalf("ran %q, but showed %q", got, shown)
 	}
 }
 
@@ -125,14 +153,14 @@ func TestRemoveShadowedBinaries(t *testing.T) {
 	})
 
 	t.Run("npm global installs uninstall via npm", func(t *testing.T) {
-		originalNPM := npmUninstallFile
-		t.Cleanup(func() { npmUninstallFile = originalNPM })
+		originalNPM := runNPM
+		t.Cleanup(func() { runNPM = originalNPM })
 
 		dir := t.TempDir()
 		binPath, npmPath := npmCopilotFixture(t, dir)
-		var gotNPM, gotPrefix, gotPkg string
-		npmUninstallFile = func(npm, prefix, pkg string, _ bool) error {
-			gotNPM, gotPrefix, gotPkg = npm, prefix, pkg
+		var got []string
+		runNPM = func(command []string) error {
+			got = command
 			// Simulate a real uninstall: the bin symlink disappears.
 			return os.Remove(binPath)
 		}
@@ -144,21 +172,38 @@ func TestRemoveShadowedBinaries(t *testing.T) {
 		if len(removed) != 1 || removed[0] != binPath {
 			t.Fatalf("removed = %v, want [%s]", removed, binPath)
 		}
-		if gotNPM != npmPath || gotPrefix != dir || gotPkg != "@github/copilot" {
-			t.Fatalf("npm uninstall called with (%q, %q, %q), want (%q, %q, @github/copilot)",
-				gotNPM, gotPrefix, gotPkg, npmPath, dir)
+		if want := []string{npmPath, "uninstall", "-g", "--prefix", dir, "@github/copilot"}; !slices.Equal(got, want) {
+			t.Fatalf("ran %q, want %q", got, want)
+		}
+	})
+
+	t.Run("npm never runs through sudo", func(t *testing.T) {
+		originalNPM := runNPM
+		t.Cleanup(func() { runNPM = originalNPM })
+
+		var got []string
+		runNPM = func(command []string) error {
+			got = command
+			return nil
+		}
+		// A path below node_modules needs no link, so nothing is read from the
+		// real /usr.
+		_, _ = RemoveShadowedBinaries([]string{"/usr/lib/node_modules/outfitter-test/bin/tool"})
+		want := []string{"/usr/lib/node_modules/outfitter-test/bin/npm", "uninstall", "-g", "--prefix", "/usr", "outfitter-test"}
+		if !slices.Equal(got, want) {
+			t.Fatalf("ran %q, want %q", got, want)
 		}
 	})
 
 	t.Run("npm silent no-op leaves the file to npm", func(t *testing.T) {
-		originalNPM := npmUninstallFile
-		t.Cleanup(func() { npmUninstallFile = originalNPM })
+		originalNPM := runNPM
+		t.Cleanup(func() { runNPM = originalNPM })
 
 		dir := t.TempDir()
 		binPath, _ := npmCopilotFixture(t, dir)
 		// npm exits 0 ("up to date") but the binary is still there:
 		// trust the filesystem, not the exit code.
-		npmUninstallFile = func(string, string, string, bool) error { return nil }
+		runNPM = func([]string) error { return nil }
 
 		removed, err := RemoveShadowedBinaries([]string{binPath})
 		if err == nil || len(removed) != 0 {
@@ -170,12 +215,12 @@ func TestRemoveShadowedBinaries(t *testing.T) {
 	})
 
 	t.Run("npm failure leaves the file to npm", func(t *testing.T) {
-		originalNPM := npmUninstallFile
-		t.Cleanup(func() { npmUninstallFile = originalNPM })
+		originalNPM := runNPM
+		t.Cleanup(func() { runNPM = originalNPM })
 
 		dir := t.TempDir()
 		binPath, _ := npmCopilotFixture(t, dir)
-		npmUninstallFile = func(string, string, string, bool) error { return errors.New("npm failed") }
+		runNPM = func([]string) error { return errors.New("npm failed") }
 
 		removed, err := RemoveShadowedBinaries([]string{binPath})
 		if err == nil || len(removed) != 0 {

@@ -29,6 +29,7 @@ type host struct {
 	global    string            // mise ls --global
 	installed string            // mise ls --installed
 	dpkgFiles []string          // paths that dpkg knows
+	readOnly  bool              // the user can change nothing outside HOME
 	version   string            // what running any copy prints; default 1.0.0
 }
 
@@ -81,6 +82,7 @@ func (h host) inspect(t *testing.T, tool domain.Tool) (domain.ToolState, []strin
 			}
 			return nil, os.ErrNotExist
 		},
+		Writable: func(name string) bool { return !h.readOnly || strings.HasPrefix(name, home) },
 		ReadFile: func(name string) ([]byte, error) {
 			if content, ok := files[name]; ok {
 				return []byte(content), nil
@@ -322,11 +324,10 @@ func TestOwnershipCases(t *testing.T) {
 			host: host{
 				path:  "/usr/bin/codex",
 				link:  "/usr/lib/node_modules/@openai/codex/bin/codex.js",
-				files: map[string]string{"/usr/bin/npm": ""},
+				files: map[string]string{"/usr/bin/npm": ""}, readOnly: true,
 			},
 			owner: domain.OwnerNPM, outdated: true,
-			update: "mise use --global npm:@openai/codex@latest; may delete the old copy: sudo /usr/bin/npm uninstall -g --prefix /usr @openai/codex",
-			remove: "sudo /usr/bin/npm uninstall -g --prefix /usr @openai/codex",
+			update: "mise use --global npm:@openai/codex@latest; keeps the old copy", remove: "blocked",
 		},
 		{
 			name: "boardwalk from npm under mise's Node, with a leftover ubi entry", tool: boardwalk,
@@ -341,6 +342,17 @@ func TestOwnershipCases(t *testing.T) {
 			owner: domain.OwnerNPM, outdated: true,
 			update: "mise use --global github:juanrubio/boardwalk@latest; may delete the old copy: HOME/.local/share/mise/installs/node/24/bin/npm uninstall -g --prefix HOME/.local/share/mise/installs/node/24 boardwalk",
 			remove: "HOME/.local/share/mise/installs/node/24/bin/npm uninstall -g --prefix HOME/.local/share/mise/installs/node/24 boardwalk",
+		},
+		{
+			name: "Codex from an npm in /usr/local that belongs to the user", tool: codex,
+			host: host{
+				path:  "/usr/local/bin/codex",
+				link:  "/usr/local/lib/node_modules/@openai/codex/bin/codex.js",
+				files: map[string]string{"/usr/local/bin/npm": ""},
+			},
+			owner: domain.OwnerNPM, outdated: true,
+			update: "mise use --global npm:@openai/codex@latest; may delete the old copy: /usr/local/bin/npm uninstall -g --prefix /usr/local @openai/codex",
+			remove: "/usr/local/bin/npm uninstall -g --prefix /usr/local @openai/codex",
 		},
 		{
 			name: "Codex from Homebrew's npm", tool: codex,
@@ -481,5 +493,23 @@ func TestOwnerOfAMissingCopyIsEmpty(t *testing.T) {
 	writeTestFile(t, path, "binary", 0o755)
 	if got := inspector.OwnerOf(dust, path); got != domain.OwnerStandalone {
 		t.Fatalf("owner = %q, want standalone", got)
+	}
+}
+
+// TestSystemNPMCopyShowsHowToRemoveIt covers a copy that Outfitter leaves alone
+// because only root can change it: the refusal says what the user can run.
+func TestSystemNPMCopyShowsHowToRemoveIt(t *testing.T) {
+	t.Parallel()
+	codex := testTool("codex", "codex", domain.BackendMiseNPM, "@openai/codex")
+	state, _ := host{
+		path:  "/usr/bin/codex",
+		link:  "/usr/lib/node_modules/@openai/codex/bin/codex.js",
+		files: map[string]string{"/usr/bin/npm": ""}, readOnly: true,
+	}.inspect(t, codex)
+	plan := domain.BuildActionPlan([]domain.Tool{codex}, map[string]domain.ToolState{"codex": state},
+		map[string]domain.DesiredAction{"codex": domain.ActionRemove}, true, "")
+	const want = "to remove it: sudo /usr/bin/npm uninstall -g --prefix /usr @openai/codex"
+	if len(plan.Removals) != 1 || !strings.Contains(plan.Removals[0].Blocked, want) {
+		t.Fatalf("removals = %+v, want one blocked with %q", plan.Removals, want)
 	}
 }

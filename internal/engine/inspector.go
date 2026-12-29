@@ -55,6 +55,7 @@ type Inspector struct {
 	ReadLink           func(string) (string, error)
 	ReadFile           func(string) ([]byte, error)
 	Stat               func(string) (os.FileInfo, error)
+	Writable           func(dir string) bool
 	Glob               func(string) ([]string, error)
 	Getenv             func(string) string
 	HomeDir            string
@@ -100,6 +101,9 @@ func (i *Inspector) withDefaults() *Inspector {
 	}
 	if copy.LookPath == nil {
 		copy.LookPath = exec.LookPath
+	}
+	if copy.Writable == nil {
+		copy.Writable = writable
 	}
 	if copy.ReadLink == nil {
 		copy.ReadLink = os.Readlink
@@ -280,7 +284,11 @@ func (i *Inspector) inspectTool(
 		installedVersion = i.binaryVersion(ctx, tool, state.BinaryPath)
 	}
 	state.InstalledVersion = NormalizeVersion(installedVersion)
-	state.RemovalCommand = npmRemovalCommand(state.BinaryPath, resolvedPath, i.Stat)
+	var hint string
+	state.RemovalCommand, hint = npmRemovalCommand(state.BinaryPath, resolvedPath, i.Stat, i.Writable)
+	if hint != "" && state.Owner == domain.OwnerNPM {
+		state.ProvenanceDetail += "; to remove it: " + hint
+	}
 	if foundOnPath {
 		i.detectShadow(ctx, tool, &state, entry.InstallPath, resolvedPath)
 	}

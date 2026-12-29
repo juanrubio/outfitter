@@ -538,6 +538,13 @@ func TestActionPlanNeedsSudoCoversStrayRemoval(t *testing.T) {
 	if plan.NeedsSudo() {
 		t.Fatal("NeedsSudo = true for a user-owned stray")
 	}
+
+	step.StrayBinaryPath, step.StrayOwner = "/usr/local/bin/codex", domain.OwnerNPM
+	step.StrayRemoval = "/usr/local/bin/npm uninstall -g --prefix /usr/local @openai/codex"
+	plan = domain.ActionPlan{Updates: []domain.PlanStep{step}, RemoveStrays: true}
+	if plan.NeedsSudo() {
+		t.Fatal("NeedsSudo = true for an npm that runs as the user")
+	}
 }
 
 func TestBuildActionPlanRemoveUnmanaged(t *testing.T) {
@@ -558,6 +565,17 @@ func TestBuildActionPlanRemoveUnmanaged(t *testing.T) {
 				BinaryPath: "/home/u/.nvm/versions/node/v24/bin/gemini",
 			},
 			wantBlocked: true,
+		},
+		{
+			name: "npm in a system directory runs as the user when its command says so",
+			tool: domain.Tool{ID: "gemini-cli", Binary: "gemini", Backend: domain.BackendMiseNPM, Package: "@google/gemini-cli"},
+			state: domain.ToolState{
+				InstalledVersion: "0.43.0", Provenance: domain.ProvenanceExternal, Owner: domain.OwnerNPM,
+				BinaryPath:     "/usr/local/bin/gemini",
+				RemovalCommand: "/usr/local/bin/npm uninstall -g --prefix /usr/local @google/gemini-cli",
+			},
+			wantRemove:  "/usr/local/bin/gemini",
+			wantCommand: "/usr/local/bin/npm uninstall -g --prefix /usr/local @google/gemini-cli",
 		},
 		{
 			name: "external system binary deletes with sudo",

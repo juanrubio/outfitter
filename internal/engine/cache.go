@@ -50,6 +50,11 @@ func LoadCache(path string) (CacheSnapshot, error) {
 	if snapshot.States == nil {
 		snapshot.States = make(map[string]domain.ToolState)
 	}
+	// A command from a file must never run. Inspection finds it again.
+	for id, state := range snapshot.States {
+		state.RemovalCommand = ""
+		snapshot.States[id] = state
+	}
 	return snapshot, nil
 }
 

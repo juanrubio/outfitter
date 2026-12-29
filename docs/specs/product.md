@@ -113,7 +113,7 @@ System packages and Homebrew formulas are recognized before npm, because they ca
 - **Run** starts the program with `--version`. A `mise-project` copy is not run, because a mise shim can install whatever the current project asks for.
 - **Compare** looks up the latest version, so the copy can be reported as outdated.
 - **Adopt** is what updating does to a copy the backend doesn't own: it installs the managed copy beside it and leaves the old file where it is.
-- **Remove** deletes the copy when the user removes the tool, and **Clean up** offers to delete it when it hides the managed copy or is left behind by an adoption. An `npm` copy is removed with `npm uninstall`, and a `standalone` one with `rm`. The owner is looked up again just before a clean-up, and a file that changed hands stays. When the npm that installed it can't be found, an `npm` copy is not removed.
+- **Remove** deletes the copy when the user removes the tool, and **Clean up** offers to delete it when it hides the managed copy or is left behind by an adoption. An `npm` copy is removed with `npm uninstall`, and a `standalone` one with `rm`. The owner is looked up again just before a clean-up, and a file that changed hands stays. When the npm that installed it can't be found, an `npm` copy is not removed. Outfitter never runs npm with `sudo`, because npm starts whatever Node it finds and reads several config files, and root should not trust those. A copy in a directory the user can't write to therefore stays; asked to remove it, Outfitter shows the command to run instead.
 
 Two more catalog fields narrow the table:
 
