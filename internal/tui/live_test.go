@@ -832,6 +832,31 @@ func TestLiveStrayRunReachesFullProgress(t *testing.T) {
 	}
 }
 
+func TestExecutionNoticeSaysWhatStays(t *testing.T) {
+	t.Setenv("NO_COLOR", "")
+	step := func(name, note string) engine.StepResult {
+		return engine.StepResult{Step: domain.PlanStep{Tool: domain.Tool{ID: name, Name: name}}, Success: true, Note: note}
+	}
+	for _, test := range []struct {
+		steps []engine.StepResult
+		want  string
+	}{
+		{[]engine.StepResult{step("Glow", "")}, "1 succeeded, 0 failed · log"},
+		{[]engine.StepResult{step("Glow", "mise kept 3.1.0"), step("jq", "")}, "2 succeeded, 0 failed · Glow: mise kept 3.1.0 · log"},
+		{[]engine.StepResult{step("Glow", "mise kept 3.1.0"), step("jq", "mise kept 1.7.1")}, "0 failed · 2 tools stay on disk · log"},
+	} {
+		m, err := NewModel(Options{Demo: true, Width: 120, Height: 40})
+		if err != nil {
+			t.Fatal(err)
+		}
+		m.view = "applying"
+		m.finishLiveExecution(engine.PlanResult{Steps: test.steps, LogPath: "/x.log"})
+		if !strings.Contains(m.notice, test.want) {
+			t.Errorf("notice = %q, want %q", m.notice, test.want)
+		}
+	}
+}
+
 func TestLiveRefreshUsesInjectedInspector(t *testing.T) {
 	t.Setenv("NO_COLOR", "")
 	cat, err := catalog.LoadDefault()

@@ -1711,7 +1711,7 @@ func (m *Model) finishLiveExecution(result engine.PlanResult) tea.Cmd {
 	m.removeStrays = false
 	m.clearSucceededActions()
 
-	straySuffix := ""
+	suffix := noteSuffix(result.Steps)
 	removedStrays, failedStrays := 0, 0
 	for _, stray := range result.Strays {
 		if stray.Removed {
@@ -1732,18 +1732,18 @@ func (m *Model) finishLiveExecution(result engine.PlanResult) tea.Cmd {
 		if removedStrays == 1 {
 			noun = "stray"
 		}
-		straySuffix += fmt.Sprintf(" · removed %d %s", removedStrays, noun)
+		suffix += fmt.Sprintf(" · removed %d %s", removedStrays, noun)
 	}
 	if failedStrays > 0 {
-		straySuffix += fmt.Sprintf(" · %d stray removals failed", failedStrays)
+		suffix += fmt.Sprintf(" · %d stray removals failed", failedStrays)
 	}
 
 	if result.LogPath != "" {
 		m.notice = fmt.Sprintf("Execution finished: %d succeeded, %d failed%s · log %s",
-			result.Succeeded(), result.Failed(), straySuffix, result.LogPath)
+			result.Succeeded(), result.Failed(), suffix, result.LogPath)
 	} else {
 		m.notice = fmt.Sprintf("Execution finished: %d succeeded, %d failed%s",
-			result.Succeeded(), result.Failed(), straySuffix)
+			result.Succeeded(), result.Failed(), suffix)
 	}
 
 	// When the user already left the execution view, the run finished
@@ -1755,6 +1755,22 @@ func (m *Model) finishLiveExecution(result engine.PlanResult) tea.Cmd {
 		return m.schedulePostExecutionRefresh()
 	}
 	return nil
+}
+
+// noteSuffix adds the notes of the finished steps to the notice line. There is
+// room for one; the log has them all.
+func noteSuffix(steps []engine.StepResult) string {
+	suffix, count := "", 0
+	for _, step := range steps {
+		if step.Note != "" {
+			suffix = " · " + step.Step.Tool.Name + ": " + step.Note
+			count++
+		}
+	}
+	if count > 1 {
+		return fmt.Sprintf(" · %d tools stay on disk", count)
+	}
+	return suffix
 }
 
 // executionOutcome reports whether the current execution has finished and

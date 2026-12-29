@@ -31,6 +31,7 @@ type jsonStepResult struct {
 	ExitCode int                  `json:"exit_code"`
 	Duration time.Duration        `json:"duration"`
 	Error    string               `json:"error,omitempty"`
+	Note     string               `json:"note,omitempty"`
 }
 
 type jsonRunResult struct {
@@ -120,6 +121,7 @@ func executeMutation(
 				Success:  step.Success,
 				ExitCode: step.ExitCode,
 				Duration: step.Duration,
+				Note:     step.Note,
 			}
 			if step.Err != nil {
 				entry.Error = step.Err.Error()
@@ -205,7 +207,11 @@ func printResult(w io.Writer, result engine.PlanResult) error {
 	}
 	for _, step := range result.Steps {
 		if step.Success {
-			if _, err := fmt.Fprintf(w, "  ✓ %s %s\n", step.Step.Action, step.Step.Tool.ID); err != nil {
+			line := fmt.Sprintf("  ✓ %s %s", step.Step.Action, step.Step.Tool.ID)
+			if step.Note != "" {
+				line += " — " + step.Note
+			}
+			if _, err := fmt.Fprintln(w, line); err != nil {
 				return err
 			}
 			continue

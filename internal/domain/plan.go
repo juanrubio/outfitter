@@ -49,6 +49,12 @@ type PlanStep struct {
 	LegacySpec string `json:"legacy_spec,omitempty"`
 }
 
+// RemovesWithMise reports whether the step asks mise to delete the tool's files.
+// A runtime is only taken out of the config.
+func (s PlanStep) RemovesWithMise() bool {
+	return s.Action == ActionRemove && s.RemovePath == "" && !s.Tool.Runtime && s.Tool.Backend.Owner() == OwnerMise
+}
+
 // NeedsSudo reports whether a removal command asks for elevated privileges.
 func NeedsSudo(command string) bool {
 	return strings.HasPrefix(command, "sudo ")
