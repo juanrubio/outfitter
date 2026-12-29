@@ -769,6 +769,35 @@ func TestPlanReviewUnmanagedRemovals(t *testing.T) {
 	}
 }
 
+// TestPlanReviewShowsWholeRemovals checks that no part of a command that
+// deletes files is cut off on the screen where the user confirms it.
+func TestPlanReviewShowsWholeRemovals(t *testing.T) {
+	t.Setenv("NO_COLOR", "")
+	styling := regexp.MustCompile(`\x1b\[[0-9;:]*m`)
+	for _, width := range []int{80, 120} {
+		m, err := NewModel(Options{Demo: true, Width: width, Height: 40})
+		if err != nil {
+			t.Fatal(err)
+		}
+		m.actions = map[string]domain.DesiredAction{"codex": domain.ActionRemove, "synth-city": domain.ActionRemove}
+		m.rebuildPlan()
+		pressKey(m, 'a', "a")
+
+		content := m.View().Content
+		assertScreen(t, content, width, 40)
+		// A long command continues on the next line, so compare without spaces.
+		screen := regexp.MustCompile(`[\s│]`).ReplaceAllString(styling.ReplaceAllString(content, ""), "")
+		if len(m.plan.Removals) != 2 {
+			t.Fatalf("%d removals, want 2", len(m.plan.Removals))
+		}
+		for _, step := range m.plan.Removals {
+			if !strings.Contains(screen, strings.ReplaceAll("$"+step.Command, " ", "")) {
+				t.Errorf("width %d: the plan doesn't show all of %q", width, step.Command)
+			}
+		}
+	}
+}
+
 func TestPlanEmptyStateAndHelp(t *testing.T) {
 	t.Setenv("NO_COLOR", "")
 	m, err := NewModel(Options{Demo: true, Width: 80, Height: 24})
