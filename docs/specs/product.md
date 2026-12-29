@@ -13,7 +13,7 @@
 
 **Outfitter** is a keyboard-first TUI and scriptable CLI for installing, inspecting, selecting, and bulk-updating the command-line tools and coding harnesses used for AI-assisted software development on Debian and Ubuntu Linux.
 
-An AI development environment today spans incompatible installation channels: coding harnesses (`claude`, `codex`, `muse`, `agy`, `opencode`, `pi`, `omp`, `gemini`, `copilot`), terminal workspaces (`tmux`, `hive`, `lazygit`), personal AI TUIs (`boardwalk`, `trailmark`, `quotary`, `codexbar`, `openclaw`, `mercadona-cli`), Python/uv agent tools (`browser-use`), and system utilities (`gh`, `fzf`, `delta`, `glow`, `ripgrep`, `fd`, `jq`, `btop`). Keeping these installed and updated across desktop workstations and headless Ubuntu servers requires remembering a half-dozen package managers, vendor scripts, and Node/Python runtime quirks.
+An AI development environment today spans incompatible installation channels: coding harnesses (`claude`, `codex`, `muse`, `agy`, `opencode`, `pi`, `omp`, `copilot`), terminal workspaces (`tmux`, `hive`, `lazygit`), personal AI TUIs (`boardwalk`, `trailmark`, `quotary`, `codexbar`, `openclaw`), Python/uv agent tools (`browser-use`), and system utilities (`gh`, `fzf`, `delta`, `glow`, `ripgrep`, `fd`, `jq`, `btop`). Keeping these installed and updated across desktop workstations and headless Ubuntu servers requires remembering a half-dozen package managers, vendor scripts, and Node/Python runtime quirks.
 
 Outfitter provides:
 1. **A curated, extensible catalog** organized into categories (**Coding Harnesses**, **AI TUIs & Personal Tools**, **Terminal & Session Management**, **Agent & CLI Utilities**, and **Runtimes**) with built-in selection profiles (**Full Desktop**, **Headless Server / VPS**, **Harnesses Only**, **Minimal**).
@@ -62,7 +62,7 @@ flowchart TD
 When Outfitter starts and detects that `mise` is not on `PATH` (and not at `~/.local/bin/mise`):
 1. The TUI displays a clear banner (or dedicated bootstrap prompt on first apply) offering to install `mise` to `~/.local/bin/mise`.
 2. Outfitter downloads the official `mise` release tarball for the host architecture (`linux-x64` or `linux-arm64`), verifies its SHA-256 checksum against the official `SHASUMS256.txt` (and GPG signature when `gpg` is present), extracts `~/.local/bin/mise`, and sets `0755` permissions.
-3. When invoking `mise` for `npm:` or `pipx:`/`uv` backends, Outfitter ensures `mise` has a managed Node LTS and `uv` runtime configured in an isolated global scope (`~/.config/mise/config.toml`) so global AI CLIs (`codex`, `pi`, `gemini-cli`, `openclaw`) have stable shims in `~/.local/share/mise/shims` (or `~/.local/bin`) and never vanish when a user changes Node versions in `nvm`.
+3. When invoking `mise` for `npm:` or `pipx:`/`uv` backends, Outfitter ensures `mise` has a managed Node LTS and `uv` runtime configured in an isolated global scope (`~/.config/mise/config.toml`) so global AI CLIs (`codex`, `pi`, `copilot-cli`, `openclaw`) have stable shims in `~/.local/share/mise/shims` (or `~/.local/bin`) and never vanish when a user changes Node versions in `nvm`.
 
 ### 3.2 Backend Adapters
 
@@ -128,7 +128,7 @@ A new kind of owner needs a row here and in `internal/domain/ownership.go`; a te
 
 ## 4. Built-In Opinionated Catalog
 
-Outfitter ships with 53 curated tools across 5 categories and 4 preset profiles. The embedded source of truth is `internal/catalog/default_catalog.toml`. Use `outfitter catalog show` for the effective counts and `outfitter catalog export` to print the catalog.
+Outfitter ships with 51 curated tools across 5 categories and 4 preset profiles. The embedded source of truth is `internal/catalog/default_catalog.toml`. Use `outfitter catalog show` for the effective counts and `outfitter catalog export` to print the catalog.
 
 ### Category 1: Coding Harnesses (`harnesses`)
 | ID | Name | Binary | Backend | Default Profiles | Description |
@@ -140,7 +140,6 @@ Outfitter ships with 53 curated tools across 5 categories and 4 preset profiles.
 | `opencode` | OpenCode v2 | `opencode` | `vendor` (`@opencode/cli`) | `desktop`, `server`, `harnesses` | Terminal coding agent with multi-provider support. The v2 installer manages `~/.opencode/bin/opencode`. |
 | `pi` | Pi Coding Agent | `pi` | `mise:npm` (`@earendil-works/pi-coding-agent`) | `desktop`, `harnesses` | Minimalist, hackable terminal coding harness by Earendil Works. |
 | `omp` | Oh My Pi | `omp` | `mise:github` (`can1357/oh-my-pi`) | `desktop`, `server`, `harnesses` | Terminal coding agent with built-in language server integration. |
-| `gemini-cli` | Gemini CLI | `gemini` | `mise:npm` (`@google/gemini-cli`) | `desktop`, `harnesses` | Google open-source Gemini terminal coding agent. |
 | `copilot-cli` | GitHub Copilot CLI | `copilot` | `mise:npm` (`@github/copilot`) | `desktop`, `harnesses` | GitHub Copilot agentic command-line assistant. |
 
 `omp` and `synth` are `global_only`: they count as mise-managed only with a matching global mise entry. A standalone file is reported as external, with its version, and an update adopts it into mise. Any other copy stays unverified: it is not executed, and actions on it are blocked (section 3.4).
@@ -154,7 +153,6 @@ When a copy with a different version comes first on `PATH` and hides an installa
 | `trailmark` | Trailmark | `trailmark` | `mise:github` (`juanrubio/trailmark`) | `desktop`, `server`, `minimal` | Local keyboard-first TUI for browsing coding-agent sessions and saved memories. |
 | `quotary` | Quotary | `quotary` | `mise:github` (`juanrubio/quotary`) | `desktop` | Go terminal dashboard for AI subscription capacity, reset times, and token history. |
 | `codexbar` | CodexBar CLI | `codexbar` | `vendor` (`steipete/CodexBar`) | `desktop` | Provider allowance and usage reader CLI used as the backend for Quotary. |
-| `mercadona-cli` | mercadona-cli | `mercadona` | `mise:npm` (`juanrubio/mercadona-cli`) | `desktop`, `server` | Agent-friendly CLI (--json) for Mercadona carts, orders, and checkout flows. |
 | `openusage` | OpenUsage | `openusage` | `mise:github` (`janekbaraniewski/openusage`) | `desktop`, `server` | Terminal dashboard for AI coding-tool usage, quota, and spend across Claude, Codex, Cursor, Copilot, Gemini, and OpenRouter. |
 | `synth-city` | Albiex Synth City TUI | `synth` | `mise:github` (`albiexai/synth-city`) | `desktop`, `server` | Terminal client for viewing Synth City factories and agent teams. |
 
@@ -229,6 +227,7 @@ name = "Workstation"   # optional
 1. Outfitter loads its embedded default catalog first.
 2. If `~/.config/outfitter/catalog.toml` exists, Outfitter merges it by tool `id`:
    - Matching `id`: overrides any specified fields (e.g., pinning a `version`, changing `backend` from `mise:github` to `source`, or adding it to a profile). Setting `disabled = true` hides a built-in tool.
+   - `id` of a tool that was built in once (`gemini-cli`, `mercadona-cli`): an entry without `binary` and `backend`, such as `disabled = true`, is ignored, so an older user catalog still loads. A complete entry adds the tool as a custom one.
    - New `id`: appends the user's custom tool to the specified `category` (inferred when undeclared, `utilities` by default).
 **Runtimes.** `node` and `uv` are built-in catalog tools in the `runtimes` category (number 5) marked `runtime = true`, with `backend = "mise:github"`, bare packages `node`/`uv`, and a `version_request` (`lts` for Node, `latest` for uv). `version_request` selects the mise request used by install commands and by the upstream lookup (`mise latest node@lts`), so a Node LTS pin is never compared against a newer non-LTS major. Runtimes are managed only through the global mise request: a Node from nvm, apt, or another manager is reported as unmanaged and its update and removal are blocked. Runtimes never belong to profiles, `runtime = true` is reserved for the IDs `node` and `uv` (catalogs that set it elsewhere, or list a runtime in a profile, fail validation), and removing a runtime is blocked while any installed `mise:npm` tool (node) or `uv` tool (uv) depends on it. Replacement catalogs without `node`/`uv` still get the `node@lts`/`uv@latest` prerequisites installed before dependent tools.
 

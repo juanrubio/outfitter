@@ -14,8 +14,8 @@ globalThis.OUTFITTER_FIXTURES = {
       short: 'Desktop',
       description: 'Complete workstation rig: all coding harnesses, AI TUIs, terminal tools, and browser/MCP utilities.',
       tools: [
-        'claude-code', 'codex', 'muse', 'antigravity-cli', 'opencode', 'pi', 'omp', 'gemini-cli', 'copilot-cli',
-        'boardwalk', 'trailmark', 'quotary', 'codexbar', 'openclaw', 'mercadona-cli', 'openusage', 'synth-city',
+        'claude-code', 'codex', 'muse', 'antigravity-cli', 'opencode', 'pi', 'omp', 'copilot-cli',
+        'boardwalk', 'trailmark', 'quotary', 'codexbar', 'openclaw', 'openusage', 'synth-city',
         'tmux', 'hive', 'gh', 'lazygit', 'fzf', 'delta', 'glow', 'ripgrep', 'fd', 'jq', 'btop',
         'browser-use', 'mcporter', 'oracle', 'summarize', 'wacli', 'hcloud'
       ]
@@ -27,7 +27,7 @@ globalThis.OUTFITTER_FIXTURES = {
       description: 'Tuned for Ubuntu home servers & Hetzner VPS agent workers (no desktop GUI or browser dependencies).',
       tools: [
         'claude-code', 'codex', 'muse', 'antigravity-cli', 'opencode', 'omp',
-        'boardwalk', 'trailmark', 'openclaw', 'mercadona-cli', 'openusage', 'synth-city',
+        'boardwalk', 'trailmark', 'openclaw', 'openusage', 'synth-city',
         'tmux', 'hive', 'gh', 'lazygit', 'fzf', 'delta', 'ripgrep', 'fd', 'jq', 'btop',
         'wacli', 'hcloud'
       ]
@@ -38,7 +38,7 @@ globalThis.OUTFITTER_FIXTURES = {
       short: 'Harnesses',
       description: 'All coding harnesses, managed through vendor installers and mise.',
       tools: [
-        'claude-code', 'codex', 'muse', 'antigravity-cli', 'opencode', 'pi', 'omp', 'gemini-cli', 'copilot-cli'
+        'claude-code', 'codex', 'muse', 'antigravity-cli', 'opencode', 'pi', 'omp', 'copilot-cli'
       ]
     },
     {
@@ -179,24 +179,6 @@ globalThis.OUTFITTER_FIXTURES = {
       removeCmd: 'mise unuse --global github:can1357/oh-my-pi'
     },
     {
-      id: 'gemini-cli',
-      name: 'Gemini CLI',
-      binary: 'gemini',
-      category: 'harnesses',
-      backend: 'mise:npm',
-      package: '@google/gemini-cli',
-      installed: null,
-      latest: '0.43.0',
-      path: null,
-      provenance: 'Not installed',
-      sudo: false,
-      queuedAction: 'install',
-      description: 'Google open-source Gemini terminal coding agent.',
-      installCmd: 'mise use --global npm:@google/gemini-cli@latest',
-      updateCmd: 'mise upgrade npm:@google/gemini-cli',
-      removeCmd: 'mise unuse --global npm:@google/gemini-cli'
-    },
-    {
       id: 'copilot-cli',
       name: 'GitHub Copilot CLI',
       binary: 'copilot',
@@ -207,6 +189,7 @@ globalThis.OUTFITTER_FIXTURES = {
       latest: '1.0.63',
       path: null,
       provenance: 'Not installed',
+      queuedAction: 'install',
       sudo: false,
       description: 'GitHub Copilot agentic command-line assistant.',
       installCmd: 'mise use --global npm:@github/copilot@latest',
@@ -300,23 +283,6 @@ globalThis.OUTFITTER_FIXTURES = {
       installCmd: 'mise use --global npm:openclaw@latest',
       updateCmd: 'mise upgrade npm:openclaw',
       removeCmd: 'mise unuse --global npm:openclaw'
-    },
-    {
-      id: 'mercadona-cli',
-      name: 'mercadona-cli',
-      binary: 'mercadona',
-      category: 'ai-tuis',
-      backend: 'mise:npm',
-      package: 'juanrubio/mercadona-cli',
-      installed: '1.0.0',
-      latest: '1.0.0',
-      path: '~/.local/share/mise/shims/mercadona',
-      provenance: 'Managed by mise (npm:mercadona-cli)',
-      sudo: false,
-      description: 'Agent-friendly CLI (--json) for Mercadona carts, orders, and checkout flows.',
-      installCmd: 'mise use --global npm:mercadona-cli@latest',
-      updateCmd: 'mise upgrade npm:mercadona-cli',
-      removeCmd: 'mise unuse --global npm:mercadona-cli'
     },
 
     {

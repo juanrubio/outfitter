@@ -83,8 +83,8 @@ func TestSnapshotActions(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]domain.DesiredAction{
-		"gemini-cli": domain.ActionInstall,
-		"quotary":    domain.ActionInstall,
+		"copilot-cli": domain.ActionInstall,
+		"quotary":     domain.ActionInstall,
 	}
 	if len(snapshot.Actions) != len(want) {
 		t.Fatalf("actions = %#v, want %#v", snapshot.Actions, want)
@@ -132,7 +132,7 @@ func TestSpecificFixtureVersions(t *testing.T) {
 		"trailmark":   {"0.3.0", "0.3.1"},
 		"lazygit":     {"0.44.0", "0.45.1"},
 		"browser-use": {"0.12.9", "0.13.1"},
-		"gemini-cli":  {"", "0.43.0"},
+		"copilot-cli": {"", "1.0.63"},
 	}
 	for id, versions := range cases {
 		state := snapshot.States[id]
