@@ -446,7 +446,7 @@ type miseInstalled struct {
 	Missing     bool
 }
 
-// usedMiseInstalls returns the tools that mise can start here: installed, and
+// usedMiseInstalls returns the versions that mise can start here: installed, and
 // asked for by the config that applies to this directory or by the global one.
 // mise keeps more on disk, such as files that a removal left behind or a version
 // that only another project uses. "mise upgrade" ignores those, so they don't
@@ -455,21 +455,24 @@ func (i *Inspector) usedMiseInstalls(
 	ctx context.Context, misePath string, global map[string][]miseEntry,
 ) map[string]miseInstalled {
 	installed := i.listMise(ctx, misePath, "--installed", "--json")
+	if global == nil {
+		return indexMise(installed)
+	}
 	for key, entries := range installed {
-		if _, requested := global[key]; requested || global == nil {
-			continue
-		}
 		installed[key] = slices.DeleteFunc(entries, func(entry miseEntry) bool {
-			return entry.Active != nil && !*entry.Active
+			inactive := entry.Active != nil && !*entry.Active
+			return inactive && !slices.ContainsFunc(global[key], func(requested miseEntry) bool {
+				return requested.Version == entry.Version
+			})
 		})
 	}
 	return indexMise(installed)
 }
 
-// KeptByMise returns the versions of a tool that mise still has on disk. "mise
-// prune" keeps one that is running or that another project needs, and reports
-// success.
-func (i *Inspector) KeptByMise(ctx context.Context, tool domain.Tool) []string {
+// KeptByMise returns the versions that mise still has on disk after a removal
+// step. "mise prune" keeps one that is running or that another config needs, and
+// reports success.
+func (i *Inspector) KeptByMise(ctx context.Context, step domain.PlanStep) []string {
 	i = i.withDefaults()
 	misePath, found := FindMise(i.LookPath, i.HomeDir)
 	if !found {
@@ -477,13 +480,15 @@ func (i *Inspector) KeptByMise(ctx context.Context, tool domain.Tool) []string {
 	}
 	var versions []string
 	for key, entries := range i.listMise(ctx, misePath, "--installed", "--json") {
-		if name, _, _ := strings.Cut(key, "["); !strings.EqualFold(name, miseSpec(tool)) {
+		name, _, _ := strings.Cut(key, "[")
+		if !strings.EqualFold(name, miseSpec(step.Tool)) && !strings.EqualFold(name, step.LegacySpec) {
 			continue
 		}
 		for _, entry := range entries {
 			versions = append(versions, entry.Version)
 		}
 	}
+	slices.Sort(versions)
 	return versions
 }
 

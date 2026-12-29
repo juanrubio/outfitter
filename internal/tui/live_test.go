@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -834,25 +835,29 @@ func TestLiveStrayRunReachesFullProgress(t *testing.T) {
 
 func TestExecutionNoticeSaysWhatStays(t *testing.T) {
 	t.Setenv("NO_COLOR", "")
-	step := func(name, note string) engine.StepResult {
-		return engine.StepResult{Step: domain.PlanStep{Tool: domain.Tool{ID: name, Name: name}}, Success: true, Note: note}
+	step := func(name string, kept ...string) engine.StepResult {
+		return engine.StepResult{Step: domain.PlanStep{Tool: domain.Tool{ID: name, Name: name}}, Success: true, Kept: kept}
 	}
+	stray := []engine.StrayResult{{ToolID: "bat", Path: "/x/bat", Err: errors.New("no")}}
 	for _, test := range []struct {
-		steps []engine.StepResult
-		want  string
+		steps  []engine.StepResult
+		strays []engine.StrayResult
+		width  int
+		want   string // on the screen, so not cut off
 	}{
-		{[]engine.StepResult{step("Glow", "")}, "1 succeeded, 0 failed · log"},
-		{[]engine.StepResult{step("Glow", "mise kept 3.1.0"), step("jq", "")}, "2 succeeded, 0 failed · Glow: mise kept 3.1.0 · log"},
-		{[]engine.StepResult{step("Glow", "mise kept 3.1.0"), step("jq", "mise kept 1.7.1")}, "0 failed · 2 tools stay on disk · log"},
+		{[]engine.StepResult{step("Glow")}, nil, 80, "1 succeeded, 0 failed · log"},
+		{[]engine.StepResult{step("Glow", "3.1.0")}, nil, 80, "0 failed · Glow stays on disk"},
+		{[]engine.StepResult{step("Glow", "3.1.0"), step("jq")}, nil, 120, "0 failed · Glow stays on disk (running, or in another mise config)"},
+		{[]engine.StepResult{step("Glow", "3.1.0"), step("jq", "1.7.1")}, stray, 120, "1 stray removals failed · 2 tools stay on disk · log"},
 	} {
-		m, err := NewModel(Options{Demo: true, Width: 120, Height: 40})
+		m, err := NewModel(Options{Demo: true, Width: test.width, Height: 40})
 		if err != nil {
 			t.Fatal(err)
 		}
 		m.view = "applying"
-		m.finishLiveExecution(engine.PlanResult{Steps: test.steps, LogPath: "/x.log"})
-		if !strings.Contains(m.notice, test.want) {
-			t.Errorf("notice = %q, want %q", m.notice, test.want)
+		m.finishLiveExecution(engine.PlanResult{Steps: test.steps, Strays: test.strays, LogPath: "/x.log"})
+		if screen := m.View().Content; !strings.Contains(screen, test.want) {
+			t.Errorf("width %d: the screen lacks %q; notice = %q", test.width, test.want, m.notice)
 		}
 	}
 }

@@ -1711,7 +1711,7 @@ func (m *Model) finishLiveExecution(result engine.PlanResult) tea.Cmd {
 	m.removeStrays = false
 	m.clearSucceededActions()
 
-	suffix := noteSuffix(result.Steps)
+	suffix := ""
 	removedStrays, failedStrays := 0, 0
 	for _, stray := range result.Strays {
 		if stray.Removed {
@@ -1737,6 +1737,7 @@ func (m *Model) finishLiveExecution(result engine.PlanResult) tea.Cmd {
 	if failedStrays > 0 {
 		suffix += fmt.Sprintf(" · %d stray removals failed", failedStrays)
 	}
+	suffix += keptSuffix(result.Steps)
 
 	if result.LogPath != "" {
 		m.notice = fmt.Sprintf("Execution finished: %d succeeded, %d failed%s · log %s",
@@ -1757,20 +1758,23 @@ func (m *Model) finishLiveExecution(result engine.PlanResult) tea.Cmd {
 	return nil
 }
 
-// noteSuffix adds the notes of the finished steps to the notice line. There is
-// room for one; the log has them all.
-func noteSuffix(steps []engine.StepResult) string {
-	suffix, count := "", 0
+// keptSuffix says in the notice line which removed tools mise kept. The line has
+// room for one; the log names them all.
+func keptSuffix(steps []engine.StepResult) string {
+	var names []string
 	for _, step := range steps {
-		if step.Note != "" {
-			suffix = " · " + step.Step.Tool.Name + ": " + step.Note
-			count++
+		if len(step.Kept) > 0 {
+			names = append(names, step.Step.Tool.Name)
 		}
 	}
-	if count > 1 {
-		return fmt.Sprintf(" · %d tools stay on disk", count)
+	switch len(names) {
+	case 0:
+		return ""
+	case 1:
+		return " · " + names[0] + " stays on disk (running, or in another mise config)"
+	default:
+		return fmt.Sprintf(" · %d tools stay on disk", len(names))
 	}
-	return suffix
 }
 
 // executionOutcome reports whether the current execution has finished and

@@ -898,11 +898,11 @@ func TestRemoveDryRunConfirmedAndUnknown(t *testing.T) {
 }
 
 func TestRemoveSaysWhatStays(t *testing.T) {
-	const note = "mise kept 1.0.0 on disk"
+	const note = "mise kept 1.0.0 on disk: it is still running, or another mise config needs it"
 	deps, _ := testDeps(t)
 	deps.RunPlan = func(_ context.Context, plan domain.ActionPlan, _ func(engine.StepEvent)) engine.PlanResult {
 		result := successfulRun(plan)
-		result.Steps[0].Note = note
+		result.Steps[0].Kept = []string{"1.0.0"}
 		return result
 	}
 	out, err := runCLI(t, deps, "remove", "codex", "--yes")

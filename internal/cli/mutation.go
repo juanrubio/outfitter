@@ -121,7 +121,7 @@ func executeMutation(
 				Success:  step.Success,
 				ExitCode: step.ExitCode,
 				Duration: step.Duration,
-				Note:     step.Note,
+				Note:     step.Note(),
 			}
 			if step.Err != nil {
 				entry.Error = step.Err.Error()
@@ -208,8 +208,8 @@ func printResult(w io.Writer, result engine.PlanResult) error {
 	for _, step := range result.Steps {
 		if step.Success {
 			line := fmt.Sprintf("  ✓ %s %s", step.Step.Action, step.Step.Tool.ID)
-			if step.Note != "" {
-				line += " — " + step.Note
+			if note := step.Note(); note != "" {
+				line += " — " + note
 			}
 			if _, err := fmt.Fprintln(w, line); err != nil {
 				return err

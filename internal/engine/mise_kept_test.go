@@ -25,16 +25,18 @@ func TestKeptByMise(t *testing.T) {
 		Runner:   &fakeRunner{respond: func(context.Context, string, ...string) ([]byte, error) { return []byte(installed), nil }},
 	}
 	for _, test := range []struct {
-		pkg  string
-		want []string
+		pkg    string
+		legacy string
+		want   []string
 	}{
-		{"owner/tool[bin=tool]", []string{"1.0.0", "1.1.0"}},
-		{"broot", []string{"1.2.0"}},
-		{"owner/other", nil}, // only an old copy of another backend is left
-		{"owner/gone", nil},
+		{"owner/tool[bin=tool]", "", []string{"1.0.0", "1.1.0"}},
+		{"broot", "", []string{"1.2.0"}},
+		{"owner/other", "", nil}, // the old ubi copy was not part of the removal
+		{"owner/other", "ubi:owner/other", []string{"0.5.0"}},
+		{"owner/gone", "", nil},
 	} {
-		tool := testTool("tool", "tool", domain.BackendMiseGitHub, test.pkg)
-		if got := inspector.KeptByMise(t.Context(), tool); !slices.Equal(got, test.want) {
+		step := domain.PlanStep{Tool: testTool("tool", "tool", domain.BackendMiseGitHub, test.pkg), LegacySpec: test.legacy}
+		if got := inspector.KeptByMise(t.Context(), step); !slices.Equal(got, test.want) {
 			t.Errorf("%s: kept %q, want %q", test.pkg, got, test.want)
 		}
 	}
@@ -44,7 +46,7 @@ func TestKeptByMise(t *testing.T) {
 // tool on disk.
 func TestRunnerSaysWhatMiseKept(t *testing.T) {
 	t.Parallel()
-	const note = "mise kept 1.0.0 on disk: it is still running, or another project needs it"
+	const note = "mise kept 1.0.0 on disk: it is still running, or another mise config needs it"
 	tool := testTool("tool", "tool", domain.BackendMiseGitHub, "owner/tool")
 	runtime := runtimeTestTool()
 	for _, test := range []struct {
@@ -74,7 +76,7 @@ func TestRunnerSaysWhatMiseKept(t *testing.T) {
 					}
 					return 0, nil
 				}),
-				KeptByMise: func(context.Context, domain.Tool) []string { return test.kept },
+				KeptByMise: func(context.Context, domain.PlanStep) []string { return test.kept },
 			})
 			var lines []string
 			result := runner.Run(t.Context(), domain.ActionPlan{Removals: []domain.PlanStep{test.step}}, func(event StepEvent) {
@@ -82,8 +84,8 @@ func TestRunnerSaysWhatMiseKept(t *testing.T) {
 					lines = append(lines, event.Line)
 				}
 			})
-			if step := result.Steps[0]; step.Note != test.want || step.Success == test.fail {
-				t.Errorf("success = %v, note = %q, want %q", step.Success, step.Note, test.want)
+			if step := result.Steps[0]; step.Note() != test.want || step.Success == test.fail {
+				t.Errorf("success = %v, note = %q, want %q", step.Success, step.Note(), test.want)
 			}
 			log, err := os.ReadFile(result.LogPath)
 			if err != nil {

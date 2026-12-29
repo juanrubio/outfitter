@@ -449,6 +449,10 @@ func TestMiseInstallsThatNothingHereUses(t *testing.T) {
 		{"installed, with an old ubi copy left", host{path: shim, link: mise, installed: "{" + active + "," + ubi + "}", global: "{" + active + "}"}, "1.0.0"},
 		{"only the project here uses it", host{path: shim, link: mise, installed: "{" + active + "}", global: "{}"}, "1.0.0"},
 		{"the project here asks for a version that is missing", host{path: shim, link: mise, deadShim: true, installed: "{" + inactive + "}", global: "{" + active + "}"}, "1.0.0"},
+		{"the same, with an older version left", host{
+			path: shim, link: mise, deadShim: true, global: "{" + active + "}",
+			installed: strings.Replace("{"+inactive+"}", "[", `[{"version":"0.9.0","install_path":"HOME/installs/github-owner-tool/0.9.0","installed":true,"active":false},`, 1),
+		}, "1.0.0"},
 		{"a global config that mise can't read", host{path: shim, link: mise, installed: "{" + inactive + "}", global: "mise ERROR"}, "1.0.0"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
