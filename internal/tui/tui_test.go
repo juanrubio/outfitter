@@ -1007,20 +1007,44 @@ func TestInspectorShowsWholeCommands(t *testing.T) {
 	}
 }
 
-// TestInspectorKeepsDetailsBesideCommands covers the rows that make room for a
-// long command: blank ones first.
-func TestInspectorKeepsDetailsBesideCommands(t *testing.T) {
+// TestInspectorKeepsWhatMatters covers the rows that make room for a long
+// command: the state and the warnings are the last to go.
+func TestInspectorKeepsWhatMatters(t *testing.T) {
 	t.Setenv("NO_COLOR", "")
-	m, err := NewModel(Options{Demo: true, Width: 120, Height: 30})
-	if err != nil {
-		t.Fatal(err)
-	}
-	m.selected = "openusage"
-	m.actions = map[string]domain.DesiredAction{"openusage": domain.ActionRemove}
-	screen := m.View().Content
-	for _, want := range []string{"State ", "Installed ", "Latest ", "Binary path", "Package ", "Provenance", "Profiles ", "UNINSTALL CMD"} {
-		if !strings.Contains(screen, want) {
-			t.Errorf("the pane lacks %q", want)
+	for _, test := range []struct {
+		width, from, to int
+		want            []string
+	}{
+		{80, 24, 24, []string{"State ", "Installed "}},
+		{100, 24, 24, []string{"State ", "Installed "}},
+		{100, 31, 40, []string{"State ", "Installed ", "Latest ", "Shadowed by", "sudo rm /usr/local/bin/"}},
+		{120, 30, 40, []string{"State ", "Installed ", "Latest ", "Shadowed by", "sudo rm /usr/local/bin/"}},
+	} {
+		for height := test.from; height <= test.to; height++ {
+			for _, id := range []string{"opencode", "muse", "openusage", "synth-city", "fzf"} {
+				for _, action := range []domain.DesiredAction{domain.ActionInstall, domain.ActionRemove} {
+					m, err := NewModel(Options{Demo: true, Width: test.width, Height: height})
+					if err != nil {
+						t.Fatal(err)
+					}
+					if test.width < 100 {
+						m.view = "detail"
+					}
+					m.selected = id
+					m.actions = map[string]domain.DesiredAction{id: action}
+					m.states[id] = domain.ToolState{
+						InstalledVersion: "1.0.0", LatestVersion: "2.0.0", Provenance: domain.ProvenanceMise, Owner: domain.OwnerMise,
+						ShadowedBy: "/usr/local/bin/tool", ShadowVersion: "0.0.1", ShadowOwner: domain.OwnerStandalone,
+					}
+					screen := m.View().Content
+					assertScreen(t, screen, test.width, height)
+					for _, want := range test.want {
+						if !strings.Contains(screen, want) {
+							t.Errorf("%dx%d %s %s: the pane lacks %q", test.width, height, action, id, want)
+						}
+					}
+				}
+			}
 		}
 	}
 }

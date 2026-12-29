@@ -518,7 +518,7 @@ func (m *Model) inspectorBox(tool domain.Tool, width, height int) []string {
 
 	innerWidth := width - 2
 	innerHeight := height - 2
-	content := make([][]span, 0, innerHeight)
+	var content []detailRow
 
 	backendText := string(tool.Backend)
 	if tool.Sudo {
@@ -528,20 +528,20 @@ func (m *Model) inspectorBox(tool domain.Tool, width, height int) []string {
 	if tool.Sudo {
 		backendToken = "low"
 	}
-	content = append(content, composeSpans(
+	content = append(content, detailRow{spans: composeSpans(
 		[]span{{text: tool.Name, token: "text", bold: true}},
 		[]span{{text: backendText, token: backendToken, bold: true}},
 		innerWidth,
-	))
+	)})
 
 	description := wrapText(tool.Description, innerWidth)
 	if len(description) > 2 {
 		description = description[:2]
 	}
 	for _, line := range description {
-		content = append(content, []span{{text: line, token: "muted"}})
+		content = append(content, detailRow{1, []span{{text: line, token: "muted"}}})
 	}
-	content = append(content, nil)
+	content = append(content, detailRow{rank: 4})
 
 	installedText := state.InstalledVersion
 	installedToken := "good"
@@ -574,55 +574,53 @@ func (m *Model) inspectorBox(tool domain.Tool, width, height int) []string {
 	profiles := m.profileNames(tool)
 
 	kv := []struct {
+		rank  int
 		label string
 		value string
 		token string
 	}{
-		{"State", marker + " " + markerLabel, markerToken},
-		{"Installed", installedText, installedToken},
-		{"Latest", latestText, latestToken},
-		{"Binary path", binaryPath, "muted"},
-		{"Package", tool.Package, "text"},
-		{"Provenance", provenance, "muted"},
-		{"Profiles", profiles, "text"},
+		{0, "State", marker + " " + markerLabel, markerToken},
+		{0, "Installed", installedText, installedToken},
+		{0, "Latest", latestText, latestToken},
+		{2, "Binary path", binaryPath, "muted"},
+		{2, "Package", tool.Package, "text"},
+		{2, "Provenance", provenance, "muted"},
+		{2, "Profiles", profiles, "text"},
 	}
 	for _, row := range kv {
-		content = append(content, []span{
+		content = append(content, detailRow{row.rank, []span{
 			{text: padDisplay(row.label, 12), token: "muted"},
 			{text: " " + truncateDisplay(row.value, innerWidth-13), token: row.token, bold: row.label == "State"},
-		})
+		}})
 	}
 
 	if state.Notice != "" {
 		for _, line := range wrapText(splitLongWords(state.Notice, innerWidth), innerWidth) {
-			content = append(content, []span{{text: line, token: "low"}})
+			content = append(content, detailRow{spans: []span{{text: line, token: "low"}}})
 		}
 	}
 
 	if state.ShadowedBy != "" {
-		content = append(content,
-			[]span{{text: truncateDisplay("⚠ Shadowed by "+state.ShadowedBy+" ("+state.ShadowVersion+")", innerWidth), token: "low"}},
-		)
+		warning := truncateDisplay("⚠ Shadowed by "+state.ShadowedBy+" ("+state.ShadowVersion+")", innerWidth)
+		content = append(content, detailRow{spans: []span{{text: warning, token: "low"}}})
 		advice := []string{truncateDisplay("  "+state.ShadowAdvice(tool), innerWidth)}
 		if !state.ShadowRemovable(tool) {
 			advice = wrapText(state.ShadowAdvice(tool), innerWidth)
 		}
 		for _, line := range advice {
-			content = append(content, []span{{text: line, token: "text"}})
+			content = append(content, detailRow{spans: []span{{text: line, token: "text"}}})
 		}
 	}
+
+	content = append(content, detailRow{rank: 3})
 
 	var command [][]span
 	if innerHeight >= 6 {
 		// Keep the name, two more details, and the label.
 		command = m.commandRows(tool, innerWidth, innerHeight-4)
 	}
-	if len(content)+1+len(command) > innerHeight {
-		// Blank rows go before details do.
-		content = slices.DeleteFunc(content, func(row []span) bool { return row == nil })
-	}
 	rows := make([][]span, innerHeight)
-	copy(rows[:innerHeight-len(command)], content)
+	copy(rows, fitDetails(content, innerHeight-len(command)))
 	copy(rows[innerHeight-len(command):], command)
 
 	lines := []string{top}
@@ -631,6 +629,33 @@ func (m *Model) inspectorBox(tool domain.Tool, width, height int) []string {
 	}
 	lines = append(lines, m.boxBottom(width))
 	return lines
+}
+
+// detailRow is a row of the details pane. When the pane is too small, the rows
+// with the highest rank go first: blank rows, then details, then the description.
+// The name, the state, the versions and the warnings have rank 0.
+type detailRow struct {
+	rank  int
+	spans []span
+}
+
+// fitDetails returns at most height rows. Among rows of one rank, the last goes
+// first.
+func fitDetails(rows []detailRow, height int) [][]span {
+	for len(rows) > height {
+		drop := 0
+		for index, row := range rows {
+			if row.rank >= rows[drop].rank {
+				drop = index
+			}
+		}
+		rows = slices.Delete(rows, drop, drop+1)
+	}
+	fitted := make([][]span, len(rows))
+	for index, row := range rows {
+		fitted[index] = row.spans
+	}
+	return fitted
 }
 
 // commandRows returns the label and the wrapped command of a tool. A command that
