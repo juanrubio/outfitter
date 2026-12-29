@@ -174,6 +174,10 @@ remove_cmd = "mise unuse --global npm:@earendil-works/pi-coding-agent"
 version_args = ["--version"]
 version_regex = '([0-9]+\.[0-9]+\.[0-9]+)'
 
+# Oh My Pi has its own installer and "omp update", but it is installed through
+# mise on purpose: "omp update --check" loads the settings first, which can
+# migrate old ones and move a malformed config.yml aside. Checking for updates
+# must not change anything (docs/specs/product.md, section 3.3).
 [[tools]]
 id = "omp"
 name = "Oh My Pi"
