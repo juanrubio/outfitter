@@ -41,6 +41,17 @@ make run ARGS="--demo"
 - Every document except the root collaboration files lives under `docs/`.
   Run `make docs-check` after moving or editing documentation.
 
+## Changes and review
+
+- `make check` and `make race` pass before every commit.
+- A change to code gets **one** independent review before the commit, and its
+  real findings are fixed first. Changes that touch only documentation don't
+  need one.
+- The maintainer's own work, including work an agent does for them, is
+  committed straight to `master`. It needs no pull request and no second review.
+- Everyone else contributes through a pull request against `master`.
+- After a push, wait for CI to pass before making a release.
+
 ## Phase reviews
 
 Implementation phases are reviewed before they are committed. Review records
