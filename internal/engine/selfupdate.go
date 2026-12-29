@@ -547,7 +547,7 @@ func (u *SelfUpdater) updateViaMise(ctx context.Context, state SelfState) error 
 	if _, err := u.Runner.Run(ctx, misePath, "unuse", "--global", selfLegacyMiseSpec); err != nil {
 		return fmt.Errorf("remove legacy Outfitter mise entry: %w", err)
 	}
-	out, err := u.Runner.Run(ctx, misePath, "which", "outfitter")
+	out, err := u.Runner.Output(ctx, misePath, "which", "outfitter")
 	if err != nil {
 		return fmt.Errorf("locate updated Outfitter: %w", err)
 	}

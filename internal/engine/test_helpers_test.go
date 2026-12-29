@@ -37,6 +37,11 @@ func (f *fakeRunner) Run(ctx context.Context, name string, args ...string) ([]by
 	return nil, nil
 }
 
+// Output answers like Run: a test that cares about stderr uses real programs.
+func (f *fakeRunner) Output(ctx context.Context, name string, args ...string) ([]byte, error) {
+	return f.Run(ctx, name, args...)
+}
+
 func (f *fakeRunner) callsSnapshot() []runnerCall {
 	f.mu.Lock()
 	defer f.mu.Unlock()

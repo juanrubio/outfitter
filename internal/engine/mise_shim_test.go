@@ -44,14 +44,18 @@ const (
 // packages on the machine that runs the test don't matter.
 type localRunner struct{ dpkgVersion string }
 
-func (r localRunner) Run(ctx context.Context, name string, args ...string) ([]byte, error) {
+func (localRunner) Run(ctx context.Context, name string, args ...string) ([]byte, error) {
+	return ExecRunner{}.Run(ctx, name, args...)
+}
+
+func (r localRunner) Output(ctx context.Context, name string, args ...string) ([]byte, error) {
 	if name == "dpkg-query" {
 		if r.dpkgVersion != "" && args[0] == "-W" {
 			return []byte(r.dpkgVersion), nil
 		}
 		return nil, errors.New("exit status 1")
 	}
-	return ExecRunner{}.Run(ctx, name, args...)
+	return ExecRunner{}.Output(ctx, name, args...)
 }
 
 // TestReadingNeverMakesMiseInstall covers every way in which reading the state

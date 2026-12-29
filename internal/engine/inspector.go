@@ -30,9 +30,14 @@ const (
 	maxUpstreamBodyBytes = 4 << 20
 )
 
-// CommandRunner executes an external command and returns its combined output.
+// CommandRunner executes an external command.
 type CommandRunner interface {
+	// Run returns stdout and stderr together. Version checks need it, because
+	// some programs print their version on stderr.
 	Run(ctx context.Context, name string, args ...string) ([]byte, error)
+	// Output returns only stdout, also when the command fails. Use it for
+	// output that is parsed: a warning on stderr must not change the answer.
+	Output(ctx context.Context, name string, args ...string) ([]byte, error)
 }
 
 // noMiseInstall stops a mise shim from first installing the version that the
@@ -45,9 +50,20 @@ type ExecRunner struct{}
 
 // Run executes the command and returns its combined stdout and stderr.
 func (ExecRunner) Run(ctx context.Context, name string, args ...string) ([]byte, error) {
+	return execute(ctx, (*exec.Cmd).CombinedOutput, name, args...)
+}
+
+// Output executes the command and returns its stdout.
+func (ExecRunner) Output(ctx context.Context, name string, args ...string) ([]byte, error) {
+	return execute(ctx, (*exec.Cmd).Output, name, args...)
+}
+
+func execute(
+	ctx context.Context, read func(*exec.Cmd) ([]byte, error), name string, args ...string,
+) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Env = append(cmd.Environ(), noMiseInstall)
-	out, err := cmd.CombinedOutput()
+	out, err := read(cmd)
 	if err != nil {
 		return out, fmt.Errorf("run %s %s: %w", name, strings.Join(args, " "), err)
 	}
@@ -355,7 +371,7 @@ func (i *Inspector) dpkgVersion(ctx context.Context, pkg string) (string, error)
 	if pkg == "" {
 		return "", errors.New("apt package name is empty")
 	}
-	out, err := i.Runner.Run(ctx, "dpkg-query", "-W", "-f=${Version}", pkg)
+	out, err := i.Runner.Output(ctx, "dpkg-query", "-W", "-f=${Version}", pkg)
 	if err != nil {
 		return "", err
 	}
@@ -374,6 +390,13 @@ func (i *Inspector) binaryVersion(ctx context.Context, tool domain.Tool, binaryP
 	if len(args) == 0 {
 		args = []string{"--version"}
 	}
+	if out, err := i.Runner.Output(ctx, binaryPath, args...); err == nil {
+		if version := extractVersion(string(out), tool.VersionRegex); version != "" {
+			return version
+		}
+	}
+	// Some programs print their version on stderr. Look there only now, because
+	// a warning can name another version.
 	out, err := i.Runner.Run(ctx, binaryPath, args...)
 	// Some programs print their version and still fail, so an error alone does
 	// not rule the output out.
@@ -459,7 +482,7 @@ func (i *Inspector) readMiseInstalled(ctx context.Context, misePath string) map[
 
 // listMise runs "mise ls" and returns its entries by tool, or none if it fails.
 func (i *Inspector) listMise(ctx context.Context, misePath string, args ...string) map[string][]miseEntry {
-	out, err := i.Runner.Run(ctx, misePath, append([]string{"ls"}, args...)...)
+	out, err := i.Runner.Output(ctx, misePath, append([]string{"ls"}, args...)...)
 	if err != nil || len(bytes.TrimSpace(out)) == 0 {
 		return nil
 	}
@@ -735,7 +758,7 @@ func (i *Inspector) latestVersion(
 			if tool.VersionRequest != "" {
 				spec += "@" + tool.VersionRequest
 			}
-			out, err := i.Runner.Run(ctx, misePath, "latest", spec)
+			out, err := i.Runner.Output(ctx, misePath, "latest", spec)
 			if err != nil {
 				miseErr = err
 			} else if version := parseLatestOutput(out); version != "" {
@@ -877,7 +900,7 @@ func (i *Inspector) aptLatest(ctx context.Context, pkg string) (string, error) {
 	if pkg == "" {
 		return "", errors.New("apt package name is empty")
 	}
-	out, err := i.Runner.Run(ctx, "apt-cache", "policy", pkg)
+	out, err := i.Runner.Output(ctx, "apt-cache", "policy", pkg)
 	if err != nil {
 		return "", err
 	}
@@ -932,7 +955,7 @@ func (i *Inspector) githubToken(ctx context.Context, cat *catalog.Catalog) strin
 	if _, err := i.LookPath("gh"); err != nil {
 		return ""
 	}
-	out, err := i.Runner.Run(ctx, "gh", "auth", "token")
+	out, err := i.Runner.Output(ctx, "gh", "auth", "token")
 	if err != nil {
 		return ""
 	}
