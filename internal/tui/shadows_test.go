@@ -110,3 +110,137 @@ func TestShadowModalCancelAndNoneSelected(t *testing.T) {
 		t.Fatalf("none-selected view=%q notice=%q", m.view, m.notice)
 	}
 }
+
+// nvmNode is as long as a real path, so truncation shows up in the tests.
+const nvmNode = "/home/someone/.nvm/versions/node/v26.14.0/bin/node"
+
+// ownedShadowModel adds a Node that belongs to nvm to the two removable
+// shadows of shadowModel.
+func ownedShadowModel(t *testing.T, onRemove func([]string) ([]string, error)) *Model {
+	t.Helper()
+	m := shadowModel(t, onRemove)
+	state := m.states["node"]
+	state.ShadowedBy = nvmNode
+	state.ShadowVersion = "20.1.0"
+	state.ShadowOwner = "nvm"
+	m.states["node"] = state
+	return m
+}
+
+func TestShadowModalNeverRemovesOwnedCopies(t *testing.T) {
+	t.Setenv("NO_COLOR", "")
+	var swept []string
+	m := ownedShadowModel(t, func(paths []string) ([]string, error) {
+		swept = append(swept, paths...)
+		return paths, nil
+	})
+	if !strings.Contains(m.View().Content, "⚠ 3 shadowed") {
+		t.Fatalf("owned shadow missing from the count:\n%s", m.View().Content)
+	}
+
+	pressKey(m, 'S', "S")
+	screen := m.View().Content
+	for _, want := range []string{nvmNode, "owned by nvm, so Outfitter won't remove it", "2 of 2 selected"} {
+		if !strings.Contains(screen, want) {
+			t.Fatalf("shadow modal missing %q:\n%s", want, screen)
+		}
+	}
+
+	// Neither toggling the row nor select-all may put it in the sweep.
+	pressKey(m, 'k', "k")
+	pressKey(m, ' ', " ")
+	if !strings.Contains(m.notice, "owned by nvm") {
+		t.Fatalf("notice after toggling an owned copy = %q", m.notice)
+	}
+	pressKey(m, 'a', "a")
+	pressKey(m, 'a', "a")
+	_, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	if len(swept) != 2 {
+		t.Fatalf("swept = %v, want only the two unowned copies", swept)
+	}
+	for _, path := range swept {
+		if strings.Contains(path, ".nvm") {
+			t.Fatalf("swept nvm's Node: %v", swept)
+		}
+	}
+	if m.states["node"].ShadowedBy == "" {
+		t.Fatal("owned shadow is no longer reported after the sweep")
+	}
+}
+
+func TestShadowModalWithOnlyOwnedCopies(t *testing.T) {
+	called := false
+	m := ownedShadowModel(t, func(paths []string) ([]string, error) {
+		called = true
+		return paths, nil
+	})
+	for _, id := range []string{"tmux", "dust"} {
+		state := m.states[id]
+		state.ShadowedBy = ""
+		m.states[id] = state
+	}
+	pressKey(m, 'S', "S")
+	_, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	if called {
+		t.Fatal("sweep ran although every copy is owned")
+	}
+	if m.view != "shadows" || !strings.Contains(m.notice, "Nothing to remove") {
+		t.Fatalf("view=%q notice=%q", m.view, m.notice)
+	}
+}
+
+func TestInspectorWarnsAboutOwnedShadowWithoutRemoval(t *testing.T) {
+	m := ownedShadowModel(t, nil)
+	pressKey(m, '5', "5")
+	screen := m.View().Content
+	for _, want := range []string{"Shadowed by /home/someone/.nvm/", "owned by nvm"} {
+		if !strings.Contains(screen, want) {
+			t.Fatalf("inspector missing %q:\n%s", want, screen)
+		}
+	}
+	if strings.Contains(screen, "rm /home/someone/.nvm") {
+		t.Fatalf("inspector offers to delete nvm's Node:\n%s", screen)
+	}
+}
+
+func TestOwnedShadowNamesItsOwnerOnASmallScreen(t *testing.T) {
+	m := shadowModelSized(t, nil, 80, 24)
+	state := m.states["node"]
+	state.ShadowedBy, state.ShadowVersion, state.ShadowOwner = nvmNode, "26.14.0", "another manager"
+	m.states["node"] = state
+	pressKey(m, 'S', "S")
+	pressKey(m, 'k', "k")
+	screen := m.View().Content
+	assertScreen(t, screen, 80, 24)
+	if !strings.Contains(screen, "owned by another manager") {
+		t.Fatalf("owner cut off at 80 columns:\n%s", screen)
+	}
+}
+
+// TestShadowSweepRechecksOwnership covers a copy that another manager took
+// over after the last inspection, for example from a cached state.
+func TestShadowSweepRechecksOwnership(t *testing.T) {
+	var swept []string
+	m := shadowModel(t, func(paths []string) ([]string, error) {
+		swept = append(swept, paths...)
+		return paths, nil
+	})
+	state := m.states["omp"]
+	state.ShadowedBy, state.ShadowVersion = "/home/test/.local/bin/omp", "19.0.0"
+	m.states["omp"] = state
+	m.shadowOwner = func(path string) string {
+		if path != "/home/test/.local/bin/omp" {
+			t.Errorf("ownership rule for global mise tools applied to %s", path)
+		}
+		return "npm"
+	}
+
+	pressKey(m, 'S', "S")
+	_, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	if len(swept) != 2 {
+		t.Fatalf("swept = %v, want only the two unowned copies", swept)
+	}
+	if got := m.states["omp"]; got.ShadowedBy == "" || got.ShadowOwner != "npm" {
+		t.Fatalf("omp state = %+v, want the shadow kept and owned by npm", got)
+	}
+}

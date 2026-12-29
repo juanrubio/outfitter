@@ -198,6 +198,9 @@ type ToolState struct {
 	RequestedVersion string `json:"requested_version,omitempty"`
 	ShadowedBy       string `json:"shadowed_by,omitempty"`
 	ShadowVersion    string `json:"shadow_version,omitempty"`
+	// ShadowOwner names the manager that owns the shadowing copy. Such a
+	// copy is reported but never offered for removal.
+	ShadowOwner string `json:"shadow_owner,omitempty"`
 	// RemovalCommand is a manager-specific removal command discovered
 	// for the installed binary (for example npm uninstall for an
 	// npm-global install). Empty means plain rm of BinaryPath.
@@ -211,10 +214,25 @@ type ToolState struct {
 	Notice string `json:"notice,omitempty"`
 }
 
+// ShadowRemovable reports whether Outfitter may offer to delete the
+// shadowing copy: there is one, and no other manager owns it.
+func (s ToolState) ShadowRemovable() bool {
+	return s.ShadowedBy != "" && s.ShadowOwner == ""
+}
+
+// ShadowAdvice says what to do about the shadowing copy: the command that
+// removes it, or who owns it when Outfitter must leave it alone.
+func (s ToolState) ShadowAdvice() string {
+	if s.ShadowOwner != "" {
+		return "owned by " + s.ShadowOwner + ", so Outfitter won't remove it"
+	}
+	return "remove: $ " + s.ShadowRemovalCommand()
+}
+
 // ShadowRemovalCommand returns the shell command that deletes the
-// shadowing binary, or "" when there is no shadow.
+// shadowing binary, or "" when there is no shadow or another manager owns it.
 func (s ToolState) ShadowRemovalCommand() string {
-	if s.ShadowedBy == "" {
+	if !s.ShadowRemovable() {
 		return ""
 	}
 	if s.RemovalCommand != "" {

@@ -143,6 +143,7 @@ func (m *Model) shadowBox(width, height int) []string {
 	innerHeight := maxInt(height-2, 1)
 	entries := m.shadowEntries()
 	selected := len(m.selectedShadowEntries())
+	removable := len(removableShadows(entries))
 
 	content := make([][]span, 0, innerHeight)
 	content = append(content, []span{{text: "These binaries on PATH hide the managed versions. Uncheck any you want to keep:", token: "muted"}})
@@ -165,7 +166,9 @@ func (m *Model) shadowBox(width, height int) []string {
 			cursor = "› "
 		}
 		checkbox := "[ ]"
-		if m.shadowSelectedFor(entry.tool.ID) {
+		if !entry.state.ShadowRemovable() {
+			checkbox = "   "
+		} else if m.shadowSelectedFor(entry.tool.ID) {
 			checkbox = "[x]"
 		}
 		token := "text"
@@ -173,15 +176,23 @@ func (m *Model) shadowBox(width, height int) []string {
 			token = "accent"
 		}
 		title := fmt.Sprintf("%s%s %s (%s)", cursor, checkbox, entry.tool.Name, entry.tool.ID)
+		advice := " · " + entry.state.ShadowAdvice()
+		if !entry.state.ShadowRemovable() {
+			// The reason there is no checkbox must survive a long path.
+			title, advice = title+advice, ""
+		}
 		content = append(content, []span{{text: truncateDisplay(title, innerWidth), token: token, bold: focused}})
-		detail := fmt.Sprintf("      %s (%s) shadows managed %s · remove: $ %s",
+		detail := fmt.Sprintf("      %s (%s) shadows managed %s%s",
 			entry.state.ShadowedBy,
 			shadowVersionText(entry.state.ShadowVersion),
 			shadowVersionText(entry.state.InstalledVersion),
-			entry.state.ShadowRemovalCommand())
+			advice)
 		content = append(content, []span{{text: truncateDisplay(detail, innerWidth), token: "muted"}})
 	}
-	summary := fmt.Sprintf("%d of %d selected · sudo may prompt for system paths", selected, len(entries))
+	summary := fmt.Sprintf("%d of %d selected · sudo may prompt for system paths", selected, removable)
+	if owned := len(entries) - removable; owned > 0 {
+		summary += fmt.Sprintf(" · %d owned by other managers", owned)
+	}
 	if end < len(entries) {
 		summary += fmt.Sprintf(" · %d more below", len(entries)-end)
 	}

@@ -55,6 +55,7 @@ type Inspector struct {
 	ReadLink           func(string) (string, error)
 	ReadFile           func(string) ([]byte, error)
 	Stat               func(string) (os.FileInfo, error)
+	Glob               func(string) ([]string, error)
 	Getenv             func(string) string
 	HomeDir            string
 	HTTPClient         *http.Client
@@ -108,6 +109,9 @@ func (i *Inspector) withDefaults() *Inspector {
 	}
 	if copy.Stat == nil {
 		copy.Stat = os.Stat
+	}
+	if copy.Glob == nil {
+		copy.Glob = filepath.Glob
 	}
 	if copy.Getenv == nil {
 		copy.Getenv = os.Getenv
@@ -284,34 +288,8 @@ func (i *Inspector) inspectTool(
 			state.RemovalCommand = cmd
 		}
 	}
-	if !tool.RequiresGlobalMiseOwnership() {
-		i.detectShadow(ctx, tool, &state, foundOnPath, miseManaged, resolvedPath)
-	}
+	i.detectShadow(ctx, tool, &state, foundOnPath, miseManaged, entry.InstallPath, resolvedPath)
 	return state
-}
-
-func (i *Inspector) detectShadow(ctx context.Context, tool domain.Tool, state *domain.ToolState, foundOnPath, miseManaged bool, resolvedPath string) {
-	if !foundOnPath || state.InstalledVersion == "" || (!miseManaged && state.Provenance != domain.ProvenanceAPT) {
-		return
-	}
-	if miseManaged {
-		binarySlash := filepath.ToSlash(state.BinaryPath)
-		resolvedSlash := filepath.ToSlash(resolvedPath)
-		if strings.Contains(binarySlash, "mise/shims/") || strings.Contains(resolvedSlash, "mise/installs/") || strings.Contains(resolvedSlash, "mise/shims/") {
-			return
-		}
-	}
-	if state.Provenance == domain.ProvenanceAPT {
-		switch filepath.Dir(state.BinaryPath) {
-		case "/usr/bin", "/bin", "/usr/sbin", "/sbin":
-			return
-		}
-	}
-	probe := NormalizeVersion(i.binaryVersion(ctx, tool, state.BinaryPath))
-	if probe != "" && probe != state.InstalledVersion {
-		state.ShadowedBy = state.BinaryPath
-		state.ShadowVersion = probe
-	}
 }
 
 func (i *Inspector) classify(

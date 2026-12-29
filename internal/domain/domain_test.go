@@ -156,6 +156,36 @@ func TestToolState(t *testing.T) {
 	}
 }
 
+// TestOwnedShadowIsNeverOfferedForRemoval covers a copy that belongs to
+// another manager: it is reported, but no surface may offer to delete it.
+func TestOwnedShadowIsNeverOfferedForRemoval(t *testing.T) {
+	owned := domain.ToolState{
+		ShadowedBy:     "/home/u/.nvm/versions/node/v20/bin/omp",
+		ShadowOwner:    "npm",
+		RemovalCommand: "/home/u/.nvm/versions/node/v20/bin/npm uninstall -g omp",
+	}
+	if owned.ShadowRemovable() {
+		t.Error("ShadowRemovable() = true for a copy npm owns")
+	}
+	if got := owned.ShadowRemovalCommand(); got != "" {
+		t.Errorf("ShadowRemovalCommand() = %q, want none", got)
+	}
+	if got, want := owned.ShadowAdvice(), "owned by npm, so Outfitter won't remove it"; got != want {
+		t.Errorf("ShadowAdvice() = %q, want %q", got, want)
+	}
+
+	standalone := domain.ToolState{ShadowedBy: "/home/u/.local/bin/omp"}
+	if !standalone.ShadowRemovable() {
+		t.Error("ShadowRemovable() = false for a standalone copy")
+	}
+	if got, want := standalone.ShadowAdvice(), "remove: $ rm /home/u/.local/bin/omp"; got != want {
+		t.Errorf("ShadowAdvice() = %q, want %q", got, want)
+	}
+	if (domain.ToolState{}).ShadowRemovable() {
+		t.Error("ShadowRemovable() = true without a shadow")
+	}
+}
+
 func TestShadowRemovalCommand(t *testing.T) {
 	tests := []struct {
 		name       string

@@ -183,17 +183,19 @@ type Model struct {
 	removeStrays       bool
 	pendingShadowSweep bool
 	onRemoveShadows    func(paths []string) (removed []string, err error)
-	appVersion         string
-	homeDir            string
-	selfState          engine.SelfState
-	selfChoice         bool
-	selfUpdating       bool
-	selfUpdated        bool
-	onSelfCheck        func(context.Context) (engine.SelfState, error)
-	onSelfUpdate       func(context.Context) (engine.SelfUpdateResult, error)
-	activeProfileID    string
-	profileCursor      int
-	execSteps          []executionStep
+	// shadowOwner looks up again who owns a copy just before it is deleted.
+	shadowOwner     func(path string) string
+	appVersion      string
+	homeDir         string
+	selfState       engine.SelfState
+	selfChoice      bool
+	selfUpdating    bool
+	selfUpdated     bool
+	onSelfCheck     func(context.Context) (engine.SelfState, error)
+	onSelfUpdate    func(context.Context) (engine.SelfUpdateResult, error)
+	activeProfileID string
+	profileCursor   int
+	execSteps       []executionStep
 
 	baseCtx        context.Context
 	autoRefresh    bool
@@ -332,6 +334,7 @@ func NewModel(opts Options) (*Model, error) {
 	}
 	if !opts.Demo && m.autoRefresh && m.onRefresh == nil && m.onRemoveShadows == nil {
 		m.onRemoveShadows = engine.RemoveShadowedBinaries
+		m.shadowOwner = engine.NewInspector("").ShadowOwner
 	}
 	if !opts.Demo && m.autoRefresh && m.onRefresh == nil && m.miseInstalled && m.shellWarning == "" {
 		setup := &engine.ShellSetup{}
@@ -1180,6 +1183,18 @@ func (m *Model) shadowEntries() []shadowEntry {
 	return entries
 }
 
+// removableShadows drops the copies that belong to another manager, which are
+// listed for information only.
+func removableShadows(entries []shadowEntry) []shadowEntry {
+	removable := make([]shadowEntry, 0, len(entries))
+	for _, entry := range entries {
+		if entry.state.ShadowRemovable() {
+			removable = append(removable, entry)
+		}
+	}
+	return removable
+}
+
 func (m *Model) openShadows() {
 	entries := m.shadowEntries()
 	if len(entries) == 0 {
@@ -1204,7 +1219,7 @@ func (m *Model) shadowSelectedFor(id string) bool {
 
 func (m *Model) selectedShadowEntries() []shadowEntry {
 	selected := make([]shadowEntry, 0)
-	for _, entry := range m.shadowEntries() {
+	for _, entry := range removableShadows(m.shadowEntries()) {
 		if m.shadowSelectedFor(entry.tool.ID) {
 			selected = append(selected, entry)
 		}
@@ -1252,7 +1267,7 @@ func (m *Model) updateShadowsKey(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		m.shadowCursor = maxInt(m.shadowCursor-5, 0)
 	case "a":
 		selectAll := false
-		for _, entry := range entries {
+		for _, entry := range removableShadows(entries) {
 			if !m.shadowSelectedFor(entry.tool.ID) {
 				selectAll = true
 				break
@@ -1265,6 +1280,10 @@ func (m *Model) updateShadowsKey(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 			m.shadowSelected[entry.tool.ID] = selectAll
 		}
 	case "enter", "y":
+		if len(removableShadows(entries)) == 0 {
+			m.notice = "Nothing to remove: other managers own these copies"
+			return m, nil
+		}
 		if len(m.selectedShadowEntries()) == 0 {
 			m.notice = "Select at least one shadowed binary to remove"
 			return m, nil
@@ -1273,7 +1292,12 @@ func (m *Model) updateShadowsKey(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		return m.beginShadowSweep()
 	default:
 		if key.String() == " " || key.String() == "space" || key.Key().Code == tea.KeySpace {
-			id := entries[m.shadowCursor].tool.ID
+			focused := entries[m.shadowCursor]
+			if !focused.state.ShadowRemovable() {
+				m.notice = focused.tool.Name + " is " + focused.state.ShadowAdvice()
+				return m, nil
+			}
+			id := focused.tool.ID
 			if m.shadowSelected == nil {
 				m.shadowSelected = make(map[string]bool, len(entries))
 				for _, entry := range entries {
@@ -1326,11 +1350,39 @@ func (m *Model) handleShadowSudoVerified(msg shadowSudoVerifiedMsg) (tea.Model, 
 	return m, nil
 }
 
+// recheckShadowOwners looks again at the selected copies of tools that only the
+// global mise config may manage. The state on screen can come from the cache, so
+// another manager may have taken a copy over since. It returns how many are no
+// longer Outfitter's to remove; those stay reported.
+func (m *Model) recheckShadowOwners() int {
+	if m.shadowOwner == nil {
+		return 0
+	}
+	changed := 0
+	for _, entry := range m.selectedShadowEntries() {
+		if !entry.tool.RequiresGlobalMiseOwnership() {
+			continue
+		}
+		if owner := m.shadowOwner(entry.state.ShadowedBy); owner != "" {
+			state := entry.state
+			state.ShadowOwner = owner
+			m.states[entry.tool.ID] = state
+			changed++
+		}
+	}
+	return changed
+}
+
 // runShadowSweep deletes the selected shadowed binaries via the
 // configured remover and clears markers only for paths that are gone;
 // unchecked shadows remain reported.
 func (m *Model) runShadowSweep() {
+	changed := m.recheckShadowOwners()
 	paths := m.selectedShadowPaths()
+	if len(paths) == 0 && changed > 0 {
+		m.notice = "Nothing removed: the selected copies changed since the last check; press r to refresh"
+		return
+	}
 	if len(paths) == 0 {
 		m.notice = "Select at least one shadowed binary to remove"
 		return
@@ -1360,6 +1412,9 @@ func (m *Model) runShadowSweep() {
 		noun = "binary"
 	}
 	m.notice = fmt.Sprintf("Removed %d shadowed %s", len(removed), noun)
+	if changed > 0 {
+		m.notice += fmt.Sprintf(" · kept %d now owned by another manager", changed)
+	}
 }
 
 // applyShellFix runs the confirmed shell-integration fix and clears the

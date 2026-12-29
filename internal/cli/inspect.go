@@ -32,6 +32,9 @@ func newStatusCmd(opts *options) *cobra.Command {
 			if err := writeStatusTable(cmd.OutOrStdout(), cat.Tools, states); err != nil {
 				return err
 			}
+			if err := writeShadowWarnings(cmd.OutOrStdout(), cat.Tools, states); err != nil {
+				return err
+			}
 			if err := writeSelfUpdateLine(cmd.OutOrStdout(), self); err != nil {
 				return err
 			}
@@ -124,9 +127,11 @@ func newCheckCmd(opts *options) *cobra.Command {
 					return err
 				}
 			}
-			_, err = fmt.Fprintf(out, "%d up to date · %d outdated · %d not installed\n",
-				upToDate, len(updates), notInstalled)
-			return err
+			if _, err := fmt.Fprintf(out, "%d up to date · %d outdated · %d not installed\n",
+				upToDate, len(updates), notInstalled); err != nil {
+				return err
+			}
+			return writeShadowWarnings(out, cat.Tools, states)
 		},
 	}
 	cmd.Flags().BoolVar(&jsonOut, "json", false, "emit machine-readable JSON")

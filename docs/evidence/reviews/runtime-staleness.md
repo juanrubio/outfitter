@@ -31,7 +31,12 @@ Fixed (each with a test that failed first):
 
 Deferred minors:
 
-- Shadow detection is skipped for runtimes; it should skip only Oh My Pi.
+- ~~Shadow detection is skipped for runtimes; it should skip only Oh My Pi.~~
+  Resolved in [#3](https://github.com/juanrubio/outfitter/issues/3): detection
+  now runs for every tool, Oh My Pi and Synth City included, because a hidden
+  managed copy is misleading for them too. Copies that another manager owns are
+  reported without an offer to remove them.
+  `TestGlobalMiseToolsWarnAboutShadowingCopies`.
 - `mise ls --global` is read once per global-ownership tool.
 - `RuntimeDependents` counts dependents queued for removal in the same plan.
 - `version_request` is not validated against `[A-Za-z0-9._-]+` (not injectable;

@@ -919,3 +919,35 @@ func TestStatusWarnsAboutShadowedInstalls(t *testing.T) {
 		}
 	}
 }
+
+func TestStatusAndCheckReportOwnedShadowsWithoutRemoval(t *testing.T) {
+	deps, _ := testDeps(t)
+	orig := deps.InspectLocal
+	deps.InspectLocal = func(ctx context.Context, cat *catalog.Catalog) map[string]domain.ToolState {
+		states := orig(ctx, cat)
+		states["node"] = domain.ToolState{
+			InstalledVersion: "24.23.0",
+			LatestVersion:    "24.23.0",
+			BinaryPath:       "/home/u/.nvm/versions/node/v20.1.0/bin/node",
+			Provenance:       domain.ProvenanceMise,
+			ShadowedBy:       "/home/u/.nvm/versions/node/v20.1.0/bin/node",
+			ShadowVersion:    "20.1.0",
+			ShadowOwner:      "nvm",
+			CheckStatus:      domain.StatusReady,
+		}
+		return states
+	}
+	for _, command := range []string{"status", "check"} {
+		out, err := runCLI(t, deps, command)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := "node: /home/u/.nvm/versions/node/v20.1.0/bin/node (20.1.0) shadows managed 24.23.0 — owned by nvm"
+		if !strings.Contains(out, want) {
+			t.Errorf("%s output missing %q:\n%s", command, want, out)
+		}
+		if strings.Contains(out, "rm /home/u/.nvm") {
+			t.Errorf("%s offers to delete nvm's Node:\n%s", command, out)
+		}
+	}
+}

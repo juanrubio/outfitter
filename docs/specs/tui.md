@@ -171,6 +171,8 @@ When launched on a fresh Debian/Ubuntu machine where `~/.local/bin/mise` is not 
 
 Pressing `S` while the status bar shows `⚠ N shadowed` opens the **Shadowed Binaries** selection modal instead of deleting anything. Each entry names the tool, the unmanaged binary path on `PATH`, its version, the managed version it hides, and the exact removal command. All entries start checked; `↑`/`↓` (or `j`/`k`) moves, `Space` toggles one binary, `a` toggles all/none, `Enter` removes only the checked copies, and `Esc` cancels. `Enter` with nothing checked is a no-op. Selected system paths still detour through the sudo pre-flight; unchecked shadows remain installed and reported.
 
+For `node`, `uv`, `omp`, and `synth`, only a standalone file in `~/.local/bin` or `/usr/local/bin` can be removed. A copy that another manager owns (nvm, `n`, APT, npm, pip, Bun, or one Outfitter cannot identify) is listed without a checkbox and with its owner instead of a removal command. Ownership of these four is checked again just before deleting, because the state on screen can be older than the disk. It counts towards `⚠ N shadowed`, but `Space`, `a`, and `Enter` never select it.
+
 ---
 
 ## 5. Keyboard Reference

@@ -39,9 +39,12 @@ func writeStatusTable(w io.Writer, catTools []domain.Tool, states map[string]dom
 			return err
 		}
 	}
-	if err := table.Flush(); err != nil {
-		return err
-	}
+	return table.Flush()
+}
+
+// writeShadowWarnings lists the managed installs that another copy earlier on
+// PATH hides. It writes nothing when there are none.
+func writeShadowWarnings(w io.Writer, catTools []domain.Tool, states map[string]domain.ToolState) error {
 	shadowed := make([]domain.Tool, 0)
 	for _, tool := range catTools {
 		if states[tool.ID].ShadowedBy != "" {
@@ -59,8 +62,8 @@ func writeStatusTable(w io.Writer, catTools []domain.Tool, states map[string]dom
 	}
 	for _, tool := range shadowed {
 		state := states[tool.ID]
-		if _, err := fmt.Fprintf(w, "  %s: %s (%s) shadows managed %s — remove: $ %s\n",
-			tool.ID, state.ShadowedBy, state.ShadowVersion, state.InstalledVersion, state.ShadowRemovalCommand()); err != nil {
+		if _, err := fmt.Fprintf(w, "  %s: %s (%s) shadows managed %s — %s\n",
+			tool.ID, state.ShadowedBy, state.ShadowVersion, state.InstalledVersion, state.ShadowAdvice()); err != nil {
 			return err
 		}
 	}
