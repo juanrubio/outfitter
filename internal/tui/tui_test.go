@@ -877,8 +877,8 @@ func TestLongPlanScrolls(t *testing.T) {
 		t.Errorf("one line up from the end: %d hidden above, want %d", above, last-1)
 	}
 	pressKey(m, tea.KeyPgUp, "")
-	if _, above, _ = read(); above != last-11 {
-		t.Errorf("a page up: %d hidden above, want %d", above, last-11)
+	if _, above, _ = read(); above != last-len(first) {
+		t.Errorf("a page up: %d hidden above, want %d", above, last-len(first))
 	}
 
 	// The plan opens at its top.
@@ -896,6 +896,52 @@ func TestLongPlanScrolls(t *testing.T) {
 			t.Fatal("a plan that fits must be shown from its first row, without a hint")
 		}
 		pressKey(m, tea.KeyDown, "")
+	}
+}
+
+// TestScrollingSkipsNoSteps covers small terminals, where a page is short and the
+// hints would take the last rows.
+func TestScrollingSkipsNoSteps(t *testing.T) {
+	t.Setenv("NO_COLOR", "")
+	for _, height := range []int{9, 10, 11, 14, 24} {
+		for _, key := range []rune{tea.KeyDown, tea.KeyPgDown} {
+			m, err := NewModel(Options{Demo: true, Width: 80, Height: height})
+			if err != nil {
+				t.Fatal(err)
+			}
+			m.actions = map[string]domain.DesiredAction{}
+			for _, tool := range m.catalog.Tools {
+				if m.states[tool.ID].IsInstalled() {
+					m.actions[tool.ID] = domain.ActionRemove
+				}
+			}
+			m.rebuildPlan()
+			pressKey(m, 'a', "a")
+			seen := m.View().Content
+			for m.planOffset < m.planMaxOffset {
+				pressKey(m, key, "")
+				seen += m.View().Content
+			}
+			for _, step := range m.plan.Steps() {
+				if !strings.Contains(seen, "- "+step.Tool.Name) {
+					t.Errorf("height %d, key %s: %s never appears", height, tea.KeyPressMsg{Code: key}, step.Tool.Name)
+				}
+			}
+		}
+	}
+}
+
+func TestHelpFitsCompactTerminals(t *testing.T) {
+	t.Setenv("NO_COLOR", "")
+	m, err := NewModel(Options{Demo: true, Width: 80, Height: 24})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pressKey(m, '?', "?")
+	for _, want := range []string{"Move between tools, or scroll a long plan", "Move by ten tools, or scroll by a page"} {
+		if !strings.Contains(m.View().Content, want) {
+			t.Errorf("the help screen lacks %q", want)
+		}
 	}
 }
 

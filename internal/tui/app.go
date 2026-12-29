@@ -170,7 +170,8 @@ type Model struct {
 	view               string
 	scrollOffset       int
 	planOffset         int
-	planMaxOffset      int // set when the plan is drawn
+	planMaxOffset      int // set when the plan is drawn, like planPage
+	planPage           int
 	plan               domain.ActionPlan
 	notice             string
 	filter             filterMode
@@ -874,9 +875,9 @@ func (m *Model) updatePlanKey(key tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	case "k", "up":
 		m.scrollPlan(-1)
 	case "pgdown":
-		m.scrollPlan(10)
+		m.scrollPlan(m.planPage)
 	case "pgup":
-		m.scrollPlan(-10)
+		m.scrollPlan(-m.planPage)
 	case "esc", "n", "q":
 		m.view = "catalog"
 	case "enter", "y":

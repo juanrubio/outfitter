@@ -403,7 +403,8 @@ func (m *Model) planReviewBox(width, height int) []string {
 		content = content[:len(content)-1] // the blank row after the last section
 	}
 	m.planMaxOffset = maxInt(len(content)-innerHeight, 0)
-	m.scrollPlan(0) // the plan or the terminal may have changed
+	m.planPage = maxInt(innerHeight-2, 1) // the rows between the two hints
+	m.scrollPlan(0)                       // the plan or the terminal may have changed
 	for _, spans := range scrollWindow(content, m.planOffset, innerHeight) {
 		lines = append(lines, m.boxContentLine(spans, width))
 	}
@@ -412,15 +413,16 @@ func (m *Model) planReviewBox(width, height int) []string {
 }
 
 // scrollWindow returns the rows from offset on that fit into height. Where rows
-// are hidden, the first or last one says how many instead.
+// are hidden, the first or last one says how many instead, as long as that leaves
+// a row to read.
 func scrollWindow(content [][]span, offset, height int) [][]span {
 	end := minInt(offset+height, len(content))
 	window := make([][]span, height)
 	copy(window, content[offset:end])
-	if offset > 0 {
+	if offset > 0 && height > 2 {
 		window[0] = []span{{text: fmt.Sprintf("↑ %d more lines", offset+1), token: "low", bold: true}}
 	}
-	if below := len(content) - end; below > 0 {
+	if below := len(content) - end; below > 0 && height > 1 {
 		window[height-1] = []span{{text: fmt.Sprintf("↓ %d more lines · ↓ or PgDn to scroll", below+1), token: "low", bold: true}}
 	}
 	return window
@@ -707,8 +709,8 @@ func (m *Model) helpBox(width, height int) []string {
 	innerWidth := width - 2
 	innerHeight := height - 2
 	pairs := [][2]string{
-		{"↑ / ↓ or j / k", "Move selection between tools in the catalog, or scroll a long plan"},
-		{"PgUp / PgDn", "Page selection by ten tools, or scroll a long plan by ten lines"},
+		{"↑ / ↓ or j / k", "Move between tools, or scroll a long plan"},
+		{"PgUp / PgDn", "Move by ten tools, or scroll by a page"},
 		{"1 / 2 / 3 / 4 / 5", "Jump to Category 1 (Harnesses), 2 (AI TUIs), 3 (Terminal), 4 (Utilities), 5 (Runtimes)"},
 		{"Tab", "Collapse focused category; Tab again reopens the last collapsed (stack)"},
 		{"Space", "Toggle desired action for selected tool ([ ] ↔ [+], [!] → [↑] → [-], [✓] ↔ [-])"},
