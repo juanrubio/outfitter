@@ -68,13 +68,15 @@ When Outfitter starts and detects that `mise` is not on `PATH` (and not at `~/.l
 
 | Backend Type | Identifier | How Install Works | How Update Works | How Uninstall Works |
 | :--- | :--- | :--- | :--- | :--- |
-| **Mise Registry / Aqua** | `mise:aqua` | `mise use --global aqua:<pkg>@latest` | `mise upgrade <pkg>` | `mise unuse --global <pkg>` |
-| **Mise GitHub Release** | `mise:github` (`mise:ubi` is accepted as an alias) | `mise use --global github:<owner>/<repo>@latest` | `mise upgrade <pkg>` | `mise unuse --global <pkg>` |
-| **Mise NPM Global** | `mise:npm` | `mise use --global npm:<pkg>@latest` | `mise upgrade npm:<pkg>` | `mise unuse --global npm:<pkg>` |
+| **Mise Registry / Aqua** | `mise:aqua` | `mise use --global aqua:<pkg>@latest` | `mise upgrade <pkg>` | `mise unuse --global <pkg>`, then `mise prune --tools --yes <pkg>` |
+| **Mise GitHub Release** | `mise:github` (`mise:ubi` is accepted as an alias) | `mise use --global github:<owner>/<repo>@latest` | `mise upgrade <pkg>` | the same two commands |
+| **Mise NPM Global** | `mise:npm` | `mise use --global npm:<pkg>@latest` | `mise upgrade npm:<pkg>` | the same two commands |
 | **Mise Python (`uv`)** | `mise:pipx` / `uv` | `uv tool install <pkg>` (via `mise x uv --`) | `uv tool upgrade <pkg>` | `uv tool uninstall <pkg>` |
 | **Debian / Ubuntu APT** | `apt` | `sudo apt-get install -y <pkg>` (with optional repo keyring setup for `gh`) | `sudo apt-get install --only-upgrade -y <pkg>` | `sudo apt-get remove -y <pkg>` |
 | **Vendor Native** | `vendor` | Runs a vendor installer or downloads the official bundle (`claude`, `muse`, `agy`, `opencode`, `codexbar`) | Runs the native updater, re-runs the installer, or replaces the bundle | Removes the vendor-managed executable and related installation files |
 | **Local Source Build** | `source` | Fallback for unreleased local repos (e.g., `quotary`): runs `go build` in configured `source_dir` and installs to `~/.local/bin` | Rebuilds from `source_dir` HEAD | Removes `~/.local/bin/<bin>` |
+
+`mise unuse` only takes the tool out of the config and often leaves its files, which is why `mise prune` follows. It keeps a version that another project's config needs or that is still running. A runtime (`node`, `uv`) is only taken out of the config, because pruning would delete every other version that no project uses, with the packages npm installed in it. Files that mise keeps although no config needs them, as `mise ls --prunable` lists, don't count as installed: they can't be started through mise, and `mise upgrade` ignores them.
 
 mise 2026.12 removed the `ubi` backend. A `ubi:` entry left in the global mise config is reported as an available update; updating installs the `github:` replacement first and removes the old entry only after that succeeds.
 

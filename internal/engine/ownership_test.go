@@ -28,6 +28,8 @@ type host struct {
 	files     map[string]string // other files, by path
 	global    string            // mise ls --global
 	installed string            // mise ls --installed
+	unused    string            // mise ls --prunable
+	deadShim  bool              // running the copy fails, as a shim without a version does
 	dpkgFiles []string          // paths that dpkg knows
 	readOnly  bool              // the user can change nothing outside HOME
 	version   string            // what running any copy prints; default 1.0.0
@@ -103,12 +105,16 @@ func (h host) inspect(t *testing.T, tool domain.Tool) (domain.ToolState, []strin
 			switch {
 			case name == "/opt/mise" && strings.HasPrefix(command, "ls") && strings.Contains(command, "--global"):
 				return []byte(expand(h.global)), nil
+			case name == "/opt/mise" && strings.HasPrefix(command, "ls") && strings.Contains(command, "--prunable"):
+				return []byte(expand(h.unused)), nil
 			case name == "/opt/mise" && strings.HasPrefix(command, "ls"):
 				return []byte(expand(h.installed)), nil
 			case name == "/opt/mise" && strings.HasPrefix(command, "latest"):
 				return []byte("2.0.0"), nil
 			case name == "dpkg-query" && args[0] == "-S":
 				return h.dpkgSearch(args[1:])
+			case name == path && h.deadShim:
+				return []byte("mise ERROR No version is set for shim: x\nmise ERROR Version: 2026.10.15"), errors.New("exit status 1")
 			case name == path || strings.HasPrefix(name, home):
 				ran = append(ran, name)
 				return []byte(version), nil
@@ -414,6 +420,51 @@ func TestOwnershipCases(t *testing.T) {
 			}
 			if got := outcome(test.tool, state, domain.ActionRemove); got != test.remove {
 				t.Errorf("remove: %s\n   want: %s", got, test.remove)
+			}
+		})
+	}
+}
+
+// TestUnusedMiseInstalls covers files that mise keeps although no config asks
+// for them: they can't be started, and "mise upgrade" ignores them.
+func TestUnusedMiseInstalls(t *testing.T) {
+	t.Parallel()
+	const (
+		shim   = "HOME/.local/share/mise/shims/tool"
+		mise   = "HOME/.local/bin/mise"
+		github = `"github:owner/tool":[{"version":"1.0.0","install_path":"HOME/installs/github-owner-tool/1.0.0","installed":true,"active":%s}]`
+		ubi    = `"ubi:owner/tool":[{"version":"0.5.0","install_path":"HOME/installs/ubi-owner-tool/0.5.0","installed":true,"active":false}]`
+		older  = `"github:owner/tool":[{"version":"0.9.0","install_path":"HOME/installs/github-owner-tool/0.9.0","installed":true,"active":false}]`
+	)
+	active, inactive := strings.ReplaceAll(github, "%s", "true"), strings.ReplaceAll(github, "%s", "false")
+	tool := testTool("tool", "tool", domain.BackendMiseGitHub, "owner/tool")
+
+	for _, test := range []struct {
+		name string
+		host host
+		want string // the installed version
+	}{
+		{"removed from the config, files left", host{path: shim, link: mise, deadShim: true, installed: "{" + inactive + "}", unused: "{" + inactive + "}"}, ""},
+		{"the same without a shim", host{installed: "{" + inactive + "}", unused: "{" + inactive + "}"}, ""},
+		{"removed, and an old ubi copy left", host{path: shim, link: mise, deadShim: true, installed: "{" + ubi + "}", unused: "{" + ubi + "}"}, ""},
+		{"installed, with an old ubi copy left", host{path: shim, link: mise, installed: "{" + active + "," + ubi + "}", unused: "{" + ubi + "}"}, "1.0.0"},
+		{"needed by another project", host{path: shim, link: mise, deadShim: true, installed: "{" + inactive + "}", unused: "{}"}, "1.0.0"},
+		{"only the version before the upgrade is unused", host{path: shim, link: mise, installed: "{" + active + "}", unused: "{" + older + "}"}, "1.0.0"},
+		{"a mise that can't tell", host{path: shim, link: mise, installed: "{" + active + "}", unused: "mise ERROR unexpected argument"}, "1.0.0"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			state, _ := test.host.inspect(t, tool)
+			if state.InstalledVersion != test.want || state.IsInstalled() != (test.want != "") {
+				t.Errorf("installed = %v, version %q, want %q (%s)", state.IsInstalled(), state.InstalledVersion, test.want, state.ProvenanceDetail)
+			}
+			if state.IsOutdated() != (test.want != "") {
+				t.Errorf("outdated = %v", state.IsOutdated())
+			}
+			// Removing a leftover must be possible: it deletes the files.
+			remove := "mise unuse --global github:owner/tool && mise prune --tools --yes github:owner/tool"
+			if got := outcome(tool, state, domain.ActionRemove); got != remove {
+				t.Errorf("remove: %s\n   want: %s", got, remove)
 			}
 		})
 	}

@@ -106,7 +106,7 @@ profiles = ["desktop", "server", "harnesses", "minimal"]
 description = "OpenAI local coding agent CLI with session logs and reasoning controls."
 install_cmd = "mise use --global npm:@openai/codex@latest"
 update_cmd = "mise upgrade npm:@openai/codex"
-remove_cmd = "mise unuse --global npm:@openai/codex"
+remove_cmd = "mise unuse --global npm:@openai/codex && mise prune --tools --yes npm:@openai/codex"
 version_args = ["--version"]
 version_regex = '([0-9]+\.[0-9]+\.[0-9]+)'
 
@@ -171,7 +171,7 @@ profiles = ["desktop", "harnesses"]
 description = "Minimalist, hackable terminal coding harness by Earendil Works."
 install_cmd = "mise use --global npm:@earendil-works/pi-coding-agent@latest"
 update_cmd = "mise upgrade npm:@earendil-works/pi-coding-agent"
-remove_cmd = "mise unuse --global npm:@earendil-works/pi-coding-agent"
+remove_cmd = "mise unuse --global npm:@earendil-works/pi-coding-agent && mise prune --tools --yes npm:@earendil-works/pi-coding-agent"
 version_args = ["--version"]
 version_regex = '([0-9]+\.[0-9]+\.[0-9]+)'
 
@@ -192,7 +192,7 @@ description = "Terminal coding agent with built-in language server integration."
 install_cmd = "mise use --global github:can1357/oh-my-pi@latest"
 update_cmd = "mise upgrade --global github:can1357/oh-my-pi"
 global_only = true
-remove_cmd = "mise unuse --global github:can1357/oh-my-pi"
+remove_cmd = "mise unuse --global github:can1357/oh-my-pi && mise prune --tools --yes github:can1357/oh-my-pi"
 version_args = ["--version"]
 version_regex = '([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)'
 
@@ -208,7 +208,7 @@ profiles = ["desktop", "harnesses"]
 description = "Google open-source Gemini terminal coding agent."
 install_cmd = "mise use --global npm:@google/gemini-cli@latest"
 update_cmd = "mise upgrade npm:@google/gemini-cli"
-remove_cmd = "mise unuse --global npm:@google/gemini-cli"
+remove_cmd = "mise unuse --global npm:@google/gemini-cli && mise prune --tools --yes npm:@google/gemini-cli"
 version_args = ["--version"]
 version_regex = '([0-9]+\.[0-9]+\.[0-9]+)'
 
@@ -224,7 +224,7 @@ profiles = ["desktop", "harnesses"]
 description = "GitHub Copilot agentic command-line assistant."
 install_cmd = "mise use --global npm:@github/copilot@latest"
 update_cmd = "mise upgrade npm:@github/copilot"
-remove_cmd = "mise unuse --global npm:@github/copilot"
+remove_cmd = "mise unuse --global npm:@github/copilot && mise prune --tools --yes npm:@github/copilot"
 version_args = ["--version"]
 version_regex = '([0-9]+\.[0-9]+\.[0-9]+)'
 
@@ -242,7 +242,7 @@ profiles = ["desktop", "server", "minimal"]
 description = "Your GitHub Projects v2 boards in the terminal, powered by gh auth."
 install_cmd = "mise use --global github:juanrubio/boardwalk@latest"
 update_cmd = "mise upgrade github:juanrubio/boardwalk"
-remove_cmd = "mise unuse --global github:juanrubio/boardwalk"
+remove_cmd = "mise unuse --global github:juanrubio/boardwalk && mise prune --tools --yes github:juanrubio/boardwalk"
 version_args = ["--version"]
 version_regex = '([0-9]+\.[0-9]+\.[0-9]+)'
 
@@ -258,7 +258,7 @@ profiles = ["desktop", "server", "minimal"]
 description = "Local keyboard-first TUI for browsing coding-agent sessions and saved memories."
 install_cmd = "mise use --global github:juanrubio/trailmark@latest"
 update_cmd = "mise upgrade github:juanrubio/trailmark"
-remove_cmd = "mise unuse --global github:juanrubio/trailmark"
+remove_cmd = "mise unuse --global github:juanrubio/trailmark && mise prune --tools --yes github:juanrubio/trailmark"
 version_args = ["--version"]
 version_regex = '([0-9]+\.[0-9]+\.[0-9]+)'
 
@@ -274,7 +274,7 @@ profiles = ["desktop"]
 description = "Go terminal dashboard for AI subscription capacity, reset times, and token history."
 install_cmd = "mise use --global github:juanrubio/quotary@latest"
 update_cmd = "mise upgrade github:juanrubio/quotary"
-remove_cmd = "mise unuse --global github:juanrubio/quotary"
+remove_cmd = "mise unuse --global github:juanrubio/quotary && mise prune --tools --yes github:juanrubio/quotary"
 version_args = ["--version"]
 version_regex = '([0-9]+\.[0-9]+\.[0-9]+)'
 
@@ -306,7 +306,7 @@ profiles = ["desktop", "server"]
 description = "Agent-friendly CLI (--json) for Mercadona carts, orders, and checkout flows."
 install_cmd = "mise use --global npm:mercadona-cli@latest"
 update_cmd = "mise upgrade npm:mercadona-cli"
-remove_cmd = "mise unuse --global npm:mercadona-cli"
+remove_cmd = "mise unuse --global npm:juanrubio/mercadona-cli && mise prune --tools --yes npm:juanrubio/mercadona-cli"
 version_args = ["--version"]
 version_regex = '([0-9]+\.[0-9]+\.[0-9]+)'
 
@@ -322,7 +322,7 @@ profiles = ["desktop", "server"]
 description = "Terminal dashboard for AI coding-tool usage, quota, and spend across Claude, Codex, Cursor, Copilot, Gemini, and OpenRouter."
 install_cmd = "mise use --global github:janekbaraniewski/openusage@latest"
 update_cmd = "mise upgrade github:janekbaraniewski/openusage"
-remove_cmd = "mise unuse --global github:janekbaraniewski/openusage"
+remove_cmd = "mise unuse --global github:janekbaraniewski/openusage && mise prune --tools --yes github:janekbaraniewski/openusage"
 version_args = ["--version"]
 version_regex = 'openusage version ([0-9]+\.[0-9]+\.[0-9]+)'
 
@@ -339,7 +339,7 @@ description = "Terminal client for viewing Albiex Synth City factories and agent
 install_cmd = "mise use --global 'github:albiexai/synth-city[asset_pattern=synth-{darwin_os}-{amd64_arch},bin=synth]@latest'"
 update_cmd = "mise upgrade --global 'github:albiexai/synth-city[asset_pattern=synth-{darwin_os}-{amd64_arch},bin=synth]'"
 global_only = true
-remove_cmd = "mise unuse --global 'github:albiexai/synth-city[asset_pattern=synth-{darwin_os}-{amd64_arch},bin=synth]'"
+remove_cmd = "mise unuse --global 'github:albiexai/synth-city[asset_pattern=synth-{darwin_os}-{amd64_arch},bin=synth]' && mise prune --tools --yes 'github:albiexai/synth-city[asset_pattern=synth-{darwin_os}-{amd64_arch},bin=synth]'"
 version_args = ["--version"]
 version_regex = '^synth ([0-9]+\.[0-9]+\.[0-9]+)'
 
@@ -389,7 +389,7 @@ profiles = ["desktop", "server"]
 description = "Lightweight Bubble Tea TUI for managing and switching tmux sessions."
 install_cmd = "mise use --global github:mdipanjan/hive@latest"
 update_cmd = "mise upgrade github:mdipanjan/hive"
-remove_cmd = "mise unuse --global github:mdipanjan/hive"
+remove_cmd = "mise unuse --global github:mdipanjan/hive && mise prune --tools --yes github:mdipanjan/hive"
 version_args = ["--version"]
 version_regex = '([0-9]+\.[0-9]+\.[0-9]+)'
 
@@ -405,7 +405,7 @@ profiles = ["desktop", "server"]
 description = "Detachable terminal session runtime where coding agents live: split panes, walk away, reattach."
 install_cmd = "mise use --global aqua:herdrdev/herdr@latest"
 update_cmd = "mise upgrade aqua:herdrdev/herdr"
-remove_cmd = "mise unuse --global aqua:herdrdev/herdr"
+remove_cmd = "mise unuse --global aqua:herdrdev/herdr && mise prune --tools --yes aqua:herdrdev/herdr"
 version_args = ["--version"]
 version_regex = 'herdr ([0-9]+\.[0-9]+\.[0-9]+)'
 
@@ -439,7 +439,7 @@ profiles = ["desktop", "server"]
 description = "GitHub dashboard TUI for pull requests and issues, built as a GitHub CLI companion."
 install_cmd = "mise use --global aqua:dlvhdr/gh-dash@latest"
 update_cmd = "mise upgrade aqua:dlvhdr/gh-dash"
-remove_cmd = "mise unuse --global aqua:dlvhdr/gh-dash"
+remove_cmd = "mise unuse --global aqua:dlvhdr/gh-dash && mise prune --tools --yes aqua:dlvhdr/gh-dash"
 version_args = ["--version"]
 version_regex = 'module version: v([0-9]+\.[0-9]+\.[0-9]+)'
 
@@ -455,7 +455,7 @@ profiles = ["desktop", "server"]
 description = "Simple terminal UI for git commands, interactive staging, and worktree inspection."
 install_cmd = "mise use --global aqua:jesseduffield/lazygit@latest"
 update_cmd = "mise upgrade aqua:jesseduffield/lazygit"
-remove_cmd = "mise unuse --global aqua:jesseduffield/lazygit"
+remove_cmd = "mise unuse --global aqua:jesseduffield/lazygit && mise prune --tools --yes aqua:jesseduffield/lazygit"
 version_args = ["--version"]
 version_regex = 'version=([0-9]+\.[0-9]+\.[0-9]+)'
 
@@ -471,7 +471,7 @@ profiles = ["desktop", "server", "minimal"]
 description = "Command-line fuzzy finder powering shell history and tmax session popups."
 install_cmd = "mise use --global aqua:junegunn/fzf@latest"
 update_cmd = "mise upgrade aqua:junegunn/fzf"
-remove_cmd = "mise unuse --global aqua:junegunn/fzf"
+remove_cmd = "mise unuse --global aqua:junegunn/fzf && mise prune --tools --yes aqua:junegunn/fzf"
 version_args = ["--version"]
 version_regex = '([0-9]+\.[0-9]+\.[0-9]+)'
 
@@ -487,7 +487,7 @@ profiles = ["desktop", "server"]
 description = "Syntax-highlighting pager for git, diff, and grep output."
 install_cmd = "mise use --global aqua:dandavison/delta@latest"
 update_cmd = "mise upgrade aqua:dandavison/delta"
-remove_cmd = "mise unuse --global aqua:dandavison/delta"
+remove_cmd = "mise unuse --global aqua:dandavison/delta && mise prune --tools --yes aqua:dandavison/delta"
 version_args = ["--version"]
 version_regex = 'delta ([0-9]+\.[0-9]+\.[0-9]+)'
 
@@ -503,7 +503,7 @@ profiles = ["desktop"]
 description = "Render Markdown specs, PRDs, and agent memory files on the CLI."
 install_cmd = "mise use --global aqua:charmbracelet/glow@latest"
 update_cmd = "mise upgrade aqua:charmbracelet/glow"
-remove_cmd = "mise unuse --global aqua:charmbracelet/glow"
+remove_cmd = "mise unuse --global aqua:charmbracelet/glow && mise prune --tools --yes aqua:charmbracelet/glow"
 version_args = ["--version"]
 version_regex = '([0-9]+\.[0-9]+\.[0-9]+)'
 
@@ -519,7 +519,7 @@ profiles = ["desktop", "server", "minimal"]
 description = "Recursively searches directories for a regex pattern at high speed."
 install_cmd = "mise use --global aqua:BurntSushi/ripgrep@latest"
 update_cmd = "mise upgrade aqua:BurntSushi/ripgrep"
-remove_cmd = "mise unuse --global aqua:BurntSushi/ripgrep"
+remove_cmd = "mise unuse --global aqua:BurntSushi/ripgrep && mise prune --tools --yes aqua:BurntSushi/ripgrep"
 version_args = ["--version"]
 version_regex = 'ripgrep ([0-9]+\.[0-9]+\.[0-9]+)'
 
@@ -535,7 +535,7 @@ profiles = ["desktop", "server"]
 description = "Fast, user-friendly alternative to find used by coding harnesses."
 install_cmd = "mise use --global aqua:sharkdp/fd@latest"
 update_cmd = "mise upgrade aqua:sharkdp/fd"
-remove_cmd = "mise unuse --global aqua:sharkdp/fd"
+remove_cmd = "mise unuse --global aqua:sharkdp/fd && mise prune --tools --yes aqua:sharkdp/fd"
 version_args = ["--version"]
 version_regex = 'fd ([0-9]+\.[0-9]+\.[0-9]+)'
 
@@ -551,7 +551,7 @@ profiles = ["desktop", "server", "minimal"]
 description = "Lightweight and flexible command-line JSON processor."
 install_cmd = "mise use --global aqua:jqlang/jq@latest"
 update_cmd = "mise upgrade aqua:jqlang/jq"
-remove_cmd = "mise unuse --global aqua:jqlang/jq"
+remove_cmd = "mise unuse --global aqua:jqlang/jq && mise prune --tools --yes aqua:jqlang/jq"
 version_args = ["--version"]
 version_regex = 'jq-([0-9]+\.[0-9]+\.[0-9]+)'
 
@@ -583,7 +583,7 @@ profiles = ["desktop", "server", "minimal"]
 description = "Smarter cd command inspired by z and autojump that learns your most used directories."
 install_cmd = "mise use --global aqua:ajeetdsouza/zoxide@latest"
 update_cmd = "mise upgrade aqua:ajeetdsouza/zoxide"
-remove_cmd = "mise unuse --global aqua:ajeetdsouza/zoxide"
+remove_cmd = "mise unuse --global aqua:ajeetdsouza/zoxide && mise prune --tools --yes aqua:ajeetdsouza/zoxide"
 version_args = ["--version"]
 version_regex = 'zoxide v?([0-9]+\.[0-9]+\.[0-9]+)'
 
@@ -599,7 +599,7 @@ profiles = ["desktop", "server"]
 description = "Modern, maintained replacement for ls and exa with Git status and tree views."
 install_cmd = "mise use --global aqua:eza-community/eza@latest"
 update_cmd = "mise upgrade aqua:eza-community/eza"
-remove_cmd = "mise unuse --global aqua:eza-community/eza"
+remove_cmd = "mise unuse --global aqua:eza-community/eza && mise prune --tools --yes aqua:eza-community/eza"
 version_args = ["--version"]
 version_regex = 'v?([0-9]+\.[0-9]+\.[0-9]+)'
 
@@ -615,7 +615,7 @@ profiles = ["desktop", "server"]
 description = "Cat clone with syntax highlighting, Git integration, and fzf preview support."
 install_cmd = "mise use --global aqua:sharkdp/bat@latest"
 update_cmd = "mise upgrade aqua:sharkdp/bat"
-remove_cmd = "mise unuse --global aqua:sharkdp/bat"
+remove_cmd = "mise unuse --global aqua:sharkdp/bat && mise prune --tools --yes aqua:sharkdp/bat"
 version_args = ["--version"]
 version_regex = 'bat ([0-9]+\.[0-9]+\.[0-9]+)'
 
@@ -631,7 +631,7 @@ profiles = ["desktop", "server"]
 description = "Intuitive disk usage analyzer in Rust; visual replacement for du."
 install_cmd = "mise use --global aqua:bootandy/dust@latest"
 update_cmd = "mise upgrade aqua:bootandy/dust"
-remove_cmd = "mise unuse --global aqua:bootandy/dust"
+remove_cmd = "mise unuse --global aqua:bootandy/dust && mise prune --tools --yes aqua:bootandy/dust"
 version_args = ["--version"]
 version_regex = 'Dust ([0-9]+\.[0-9]+\.[0-9]+)'
 
@@ -651,7 +651,7 @@ profiles = ["desktop", "server"]
 description = "Interactive directory tree navigator and fuzzy file manager."
 install_cmd = "mise use --global broot@latest"
 update_cmd = "mise upgrade broot"
-remove_cmd = "mise unuse --global broot"
+remove_cmd = "mise unuse --global broot && mise prune --tools --yes broot"
 version_args = ["--version"]
 version_regex = 'broot ([0-9]+\.[0-9]+\.[0-9]+)'
 
@@ -699,7 +699,7 @@ profiles = ["desktop", "server"]
 description = "Port kill switch and service viewer for the terminal: see what is listening and stop it, project-aware."
 install_cmd = "mise use --global github:subh05sus/porthole@latest"
 update_cmd = "mise upgrade github:subh05sus/porthole"
-remove_cmd = "mise unuse --global github:subh05sus/porthole"
+remove_cmd = "mise unuse --global github:subh05sus/porthole && mise prune --tools --yes github:subh05sus/porthole"
 version_args = ["--version"]
 version_regex = 'porthole version ([0-9]+\.[0-9]+\.[0-9]+)'
 
@@ -733,7 +733,7 @@ profiles = ["desktop", "server"]
 description = "Open-source personal AI assistant and tmux worker coordinator (Galactus & Sam)."
 install_cmd = "mise use --global npm:openclaw@latest"
 update_cmd = "mise upgrade npm:openclaw"
-remove_cmd = "mise unuse --global npm:openclaw"
+remove_cmd = "mise unuse --global npm:openclaw && mise prune --tools --yes npm:openclaw"
 version_args = ["--version"]
 version_regex = '([0-9]+\.[0-9]+\.[0-9]+)'
 
@@ -749,7 +749,7 @@ profiles = ["desktop"]
 description = "CLI utility for inspecting, testing, and managing MCP server configurations."
 install_cmd = "mise use --global npm:mcporter@latest"
 update_cmd = "mise upgrade npm:mcporter"
-remove_cmd = "mise unuse --global npm:mcporter"
+remove_cmd = "mise unuse --global npm:mcporter && mise prune --tools --yes npm:mcporter"
 version_args = ["--version"]
 version_regex = '([0-9]+\.[0-9]+\.[0-9]+)'
 
@@ -765,7 +765,7 @@ profiles = ["desktop"]
 description = "Second-opinion architectural review CLI for coding agents."
 install_cmd = "mise use --global npm:@steipete/oracle@latest"
 update_cmd = "mise upgrade npm:@steipete/oracle"
-remove_cmd = "mise unuse --global npm:@steipete/oracle"
+remove_cmd = "mise unuse --global npm:@steipete/oracle && mise prune --tools --yes npm:@steipete/oracle"
 version_args = ["--version"]
 version_regex = '([0-9]+\.[0-9]+\.[0-9]+)'
 
@@ -781,7 +781,7 @@ profiles = ["desktop"]
 description = "Fast URL, article, and transcript summarizer CLI for agent pipelines."
 install_cmd = "mise use --global npm:@steipete/summarize@latest"
 update_cmd = "mise upgrade npm:@steipete/summarize"
-remove_cmd = "mise unuse --global npm:@steipete/summarize"
+remove_cmd = "mise unuse --global npm:@steipete/summarize && mise prune --tools --yes npm:@steipete/summarize"
 version_args = ["--version"]
 version_regex = '([0-9]+\.[0-9]+\.[0-9]+)'
 
@@ -797,7 +797,7 @@ profiles = ["desktop", "server"]
 description = "WhatsApp CLI bridge used by OpenClaw personal agents."
 install_cmd = "mise use --global github:steipete/wacli@latest"
 update_cmd = "mise upgrade github:steipete/wacli"
-remove_cmd = "mise unuse --global github:steipete/wacli"
+remove_cmd = "mise unuse --global github:steipete/wacli && mise prune --tools --yes github:steipete/wacli"
 version_args = ["--version"]
 version_regex = '([0-9]+\.[0-9]+\.[0-9]+)'
 
@@ -829,7 +829,7 @@ profiles = ["desktop", "server"]
 description = "Official Hetzner Cloud CLI for managing remote VPS agent instances."
 install_cmd = "mise use --global aqua:hetznercloud/cli@latest"
 update_cmd = "mise upgrade aqua:hetznercloud/cli"
-remove_cmd = "mise unuse --global aqua:hetznercloud/cli"
+remove_cmd = "mise unuse --global aqua:hetznercloud/cli && mise prune --tools --yes aqua:hetznercloud/cli"
 version_args = ["version"]
 version_regex = 'hcloud ([0-9]+\.[0-9]+\.[0-9]+)'
 
@@ -845,7 +845,7 @@ profiles = ["desktop", "server"]
 description = "Official Amazon Web Services CLI v2 for managing AWS accounts and resources."
 install_cmd = "mise use --global aqua:aws/aws-cli@latest"
 update_cmd = "mise upgrade aqua:aws/aws-cli"
-remove_cmd = "mise unuse --global aqua:aws/aws-cli"
+remove_cmd = "mise unuse --global aqua:aws/aws-cli && mise prune --tools --yes aqua:aws/aws-cli"
 version_args = ["--version"]
 version_regex = 'aws-cli/([0-9]+\.[0-9]+\.[0-9]+)'
 
@@ -861,7 +861,7 @@ profiles = ["desktop", "server"]
 description = "Cloudflare's unified CLI (cf) for DNS, Workers, and account resources."
 install_cmd = "mise use --global npm:cf@latest"
 update_cmd = "mise upgrade npm:cf"
-remove_cmd = "mise unuse --global npm:cf"
+remove_cmd = "mise unuse --global npm:cf && mise prune --tools --yes npm:cf"
 version_args = ["--version"]
 version_regex = 'cf · v([0-9]+\.[0-9]+\.[0-9]+)'
 
@@ -877,7 +877,7 @@ profiles = ["desktop", "server"]
 description = "Cloudflare Workers CLI to build, preview, and deploy Workers and Pages."
 install_cmd = "mise use --global npm:wrangler@latest"
 update_cmd = "mise upgrade npm:wrangler"
-remove_cmd = "mise unuse --global npm:wrangler"
+remove_cmd = "mise unuse --global npm:wrangler && mise prune --tools --yes npm:wrangler"
 version_args = ["--version"]
 version_regex = '([0-9]+\.[0-9]+\.[0-9]+)'
 

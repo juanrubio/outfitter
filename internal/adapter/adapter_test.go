@@ -84,8 +84,11 @@ func TestMiseCommandsAcrossBackendsAndActions(t *testing.T) {
 				ID: "lazygit", Binary: "lazygit", Backend: domain.BackendMiseAqua,
 				Package: "jesseduffield/lazygit",
 			},
-			action:   domain.ActionRemove,
-			commands: []string{"mise unuse --global aqua:jesseduffield/lazygit"},
+			action: domain.ActionRemove,
+			commands: []string{
+				"mise unuse --global aqua:jesseduffield/lazygit",
+				"mise prune --tools --yes aqua:jesseduffield/lazygit",
+			},
 		},
 		{
 			name: "ubi install",
@@ -157,13 +160,25 @@ func TestMiseCommandsAcrossBackendsAndActions(t *testing.T) {
 			},
 		},
 		{
+			name: "runtime remove keeps the other versions",
+			tool: domain.Tool{
+				ID: "node", Binary: "node", Backend: domain.BackendMiseGitHub,
+				Package: "node", Runtime: true,
+			},
+			action:   domain.ActionRemove,
+			commands: []string{"mise unuse --global node"},
+		},
+		{
 			name: "npm remove has no prerequisite",
 			tool: domain.Tool{
 				ID: "codex", Binary: "codex", Backend: domain.BackendMiseNPM,
 				Package: "@openai/codex",
 			},
-			action:   domain.ActionRemove,
-			commands: []string{"mise unuse --global npm:@openai/codex"},
+			action: domain.ActionRemove,
+			commands: []string{
+				"mise unuse --global npm:@openai/codex",
+				"mise prune --tools --yes npm:@openai/codex",
+			},
 		},
 		{
 			name: "uv install prepends uv runtime",

@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -161,7 +162,7 @@ func (i *Inspector) InspectLocal(ctx context.Context, cat *catalog.Catalog) map[
 	misePath, miseFound := FindMise(i.LookPath, i.HomeDir)
 	installedByMise := make(map[string]miseInstalled)
 	if miseFound {
-		installedByMise = i.readMiseInventory(ctx, misePath, false)
+		installedByMise = i.readMiseInstalled(ctx, misePath)
 	}
 
 	legacy := i.readLegacyUbi()
@@ -169,7 +170,7 @@ func (i *Inspector) InspectLocal(ctx context.Context, cat *catalog.Catalog) map[
 	for _, tool := range cat.Tools {
 		if miseFound && tool.UsesGlobalMise() {
 			if global == nil {
-				global = i.readMiseInventory(ctx, misePath, true)
+				global = i.readMiseGlobal(ctx, misePath)
 			}
 			state := i.inspectTool(ctx, tool, global)
 			if state.Provenance == domain.ProvenanceNone && (hasExplicitMiseRequest(global, tool) || hasExplicitMiseRequest(installedByMise, tool)) {
@@ -194,11 +195,7 @@ func (i *Inspector) inspectTool(
 	tool domain.Tool,
 	installedByMise map[string]miseInstalled,
 ) domain.ToolState {
-	state := domain.ToolState{
-		Provenance:       domain.ProvenanceNone,
-		ProvenanceDetail: "Not installed",
-		CheckStatus:      domain.StatusUnknown,
-	}
+	state := notInstalled("Not installed")
 
 	binDir := filepath.Join(i.HomeDir, ".local", "bin")
 	musePath := filepath.Join(binDir, tool.Binary)
@@ -264,11 +261,7 @@ func (i *Inspector) inspectTool(
 	if tool.Runtime && state.Owner == domain.OwnerMiseProject {
 		// The shim answers for the current directory's mise config. That is
 		// not the runtime Outfitter manages, so report it as not installed.
-		return domain.ToolState{
-			Provenance:       domain.ProvenanceNone,
-			ProvenanceDetail: "Not in the global mise config",
-			CheckStatus:      domain.StatusUnknown,
-		}
+		return notInstalled("Not in the global mise config")
 	}
 	state.Provenance = provenanceOf(tool, state.Owner)
 
@@ -290,6 +283,9 @@ func (i *Inspector) inspectTool(
 		installedVersion = i.binaryVersion(ctx, tool, state.BinaryPath)
 	}
 	state.InstalledVersion = NormalizeVersion(installedVersion)
+	if state.InstalledVersion == "" && state.Owner == domain.OwnerUnknown && isMiseShim(tool, state.BinaryPath, resolvedPath) {
+		return notInstalled("Not installed (its mise shim has no version to start)")
+	}
 	var hint string
 	state.RemovalCommand, hint = npmRemovalCommand(state.BinaryPath, resolvedPath, i.Stat, i.Writable)
 	if hint != "" && state.Owner == domain.OwnerNPM {
@@ -299,6 +295,14 @@ func (i *Inspector) inspectTool(
 		i.detectShadow(ctx, tool, &state, entry.InstallPath, resolvedPath)
 	}
 	return state
+}
+
+func notInstalled(detail string) domain.ToolState {
+	return domain.ToolState{
+		Provenance:       domain.ProvenanceNone,
+		ProvenanceDetail: detail,
+		CheckStatus:      domain.StatusUnknown,
+	}
 }
 
 // sameResolvedPath checks directory symlinks as well as symlinks to the file.
@@ -422,40 +426,65 @@ type miseInstalled struct {
 	Missing     bool
 }
 
-func (i *Inspector) readMiseInventory(ctx context.Context, misePath string, global bool) map[string]miseInstalled {
+// readMiseGlobal returns the tools in the global mise config.
+func (i *Inspector) readMiseGlobal(ctx context.Context, misePath string) map[string]miseInstalled {
 	index := make(map[string]miseInstalled)
-	args := []string{"ls", "--installed", "--json"}
-	if global {
-		args = []string{"ls", "--global", "--json", "--cd", "/"}
+	for key, entries := range i.listMise(ctx, misePath, "--global", "--json", "--cd", "/") {
+		addMiseEntries(index, key, entries)
 	}
-	out, err := i.Runner.Run(ctx, misePath, args...)
+	return index
+}
+
+// readMiseInstalled returns the installed tools that some mise config needs.
+// mise also keeps files that none needs, such as a tool that was only taken out
+// of the config. Those can't be started, and "mise upgrade" ignores them, so
+// they don't count as installed.
+func (i *Inspector) readMiseInstalled(ctx context.Context, misePath string) map[string]miseInstalled {
+	unused := make(map[string]bool)
+	for _, entries := range i.listMise(ctx, misePath, "--prunable", "--json") {
+		for _, entry := range entries {
+			if entry.InstallPath != "" {
+				unused[entry.InstallPath] = true
+			}
+		}
+	}
+	index := make(map[string]miseInstalled)
+	for key, entries := range i.listMise(ctx, misePath, "--installed", "--json") {
+		addMiseEntries(index, key, slices.DeleteFunc(entries, func(entry miseEntry) bool {
+			return unused[entry.InstallPath]
+		}))
+	}
+	return index
+}
+
+// listMise runs "mise ls" and returns its entries by tool, or none if it fails.
+func (i *Inspector) listMise(ctx context.Context, misePath string, args ...string) map[string][]miseEntry {
+	out, err := i.Runner.Run(ctx, misePath, append([]string{"ls"}, args...)...)
 	if err != nil || len(bytes.TrimSpace(out)) == 0 {
-		return index
+		return nil
 	}
 
 	var grouped map[string][]miseEntry
 	if err := json.Unmarshal(out, &grouped); err == nil {
-		for key, entries := range grouped {
-			addMiseEntries(index, key, entries)
-		}
-		return index
+		return grouped
 	}
 
+	grouped = make(map[string][]miseEntry)
 	var single map[string]miseEntry
 	if err := json.Unmarshal(out, &single); err == nil {
 		for key, entry := range single {
-			addMiseEntries(index, key, []miseEntry{entry})
+			grouped[key] = []miseEntry{entry}
 		}
-		return index
+		return grouped
 	}
 
 	var list []miseEntry
 	if err := json.Unmarshal(out, &list); err == nil {
 		for _, entry := range list {
-			addMiseEntries(index, entry.Name, []miseEntry{entry})
+			grouped[entry.Name] = append(grouped[entry.Name], entry)
 		}
 	}
-	return index
+	return grouped
 }
 
 func addMiseEntries(index map[string]miseInstalled, groupKey string, entries []miseEntry) {
