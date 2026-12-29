@@ -34,12 +34,18 @@ type CommandRunner interface {
 	Run(ctx context.Context, name string, args ...string) ([]byte, error)
 }
 
+// noMiseInstall stops a mise shim from first installing the version that the
+// current project asks for. It also reaches a shim that another program starts,
+// and wins over mise's config files. An explicit "mise use" still installs.
+const noMiseInstall = "MISE_NOT_FOUND_AUTO_INSTALL=false"
+
 // ExecRunner is the production CommandRunner. It never invokes a shell.
 type ExecRunner struct{}
 
 // Run executes the command and returns its combined stdout and stderr.
 func (ExecRunner) Run(ctx context.Context, name string, args ...string) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Env = append(cmd.Environ(), noMiseInstall)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return out, fmt.Errorf("run %s %s: %w", name, strings.Join(args, " "), err)
@@ -365,10 +371,20 @@ func (i *Inspector) binaryVersion(ctx context.Context, tool domain.Tool, binaryP
 		args = []string{"--version"}
 	}
 	out, err := i.Runner.Run(ctx, binaryPath, args...)
-	if err != nil && len(bytes.TrimSpace(out)) == 0 {
+	// Some programs print their version and still fail, so an error alone does
+	// not rule the output out.
+	if err != nil && (len(bytes.TrimSpace(out)) == 0 ||
+		isMiseShim(tool, binaryPath, i.resolveSymlink(binaryPath)) || isMiseError(out)) {
 		return ""
 	}
 	return extractVersion(string(out), tool.VersionRegex)
+}
+
+// isMiseError reports whether the output of a failed program is mise's: the
+// program started a shim, and that failed. Such an error names the version that
+// is missing, or mise's own. In verbose mode or in color it has no "mise ERROR".
+func isMiseError(out []byte) bool {
+	return bytes.Contains(out, []byte("mise ERROR")) || bytes.Contains(out, []byte("Missing tool version:"))
 }
 
 func (i *Inspector) resolveSymlink(path string) string {
