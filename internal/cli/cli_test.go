@@ -897,6 +897,35 @@ func TestRemoveDryRunConfirmedAndUnknown(t *testing.T) {
 	requireExit(t, err, 2)
 }
 
+func TestRemoveSaysWhatStays(t *testing.T) {
+	const note = "mise kept 1.0.0 on disk: it is still running, or another mise config needs it"
+	deps, _ := testDeps(t)
+	deps.RunPlan = func(_ context.Context, plan domain.ActionPlan, _ func(engine.StepEvent)) engine.PlanResult {
+		result := successfulRun(plan)
+		result.Steps[0].Kept = []string{"1.0.0"}
+		return result
+	}
+	out, err := runCLI(t, deps, "remove", "codex", "--yes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "✓ remove codex — " + note; !strings.Contains(out, want) {
+		t.Errorf("output lacks %q:\n%s", want, out)
+	}
+
+	out, err = runCLI(t, deps, "remove", "codex", "--yes", "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var payload jsonRunResult
+	if err := json.Unmarshal([]byte(out), &payload); err != nil {
+		t.Fatal(err)
+	}
+	if payload.Steps[0].Note != note || !payload.Steps[0].Success {
+		t.Errorf("unexpected JSON: %+v", payload.Steps[0])
+	}
+}
+
 func TestRemoveFailureExitCode(t *testing.T) {
 	deps, _ := testDeps(t)
 	deps.RunPlan = func(_ context.Context, plan domain.ActionPlan, _ func(engine.StepEvent)) engine.PlanResult {

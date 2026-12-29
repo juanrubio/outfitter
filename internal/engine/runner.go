@@ -51,6 +51,17 @@ type StepResult struct {
 	Duration time.Duration
 	Output   []string
 	Err      error
+	// Kept holds the versions that mise still has on disk after a removal that
+	// worked.
+	Kept []string
+}
+
+// Note explains a result that is not what the user may expect, or is "".
+func (r StepResult) Note() string {
+	if len(r.Kept) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("mise kept %s on disk: it is still running, or another mise config needs it", strings.Join(r.Kept, ", "))
 }
 
 // StrayResult is the outcome of one stray-binary removal.
@@ -125,6 +136,8 @@ type RunnerOptions struct {
 	CommandExecutor CommandExecutor
 	LookPath        func(string) (string, error)
 	Bootstrap       func(ctx context.Context, opts BootstrapOptions) (string, error)
+	// KeptByMise returns the versions that mise still has on disk after a removal.
+	KeptByMise func(ctx context.Context, step domain.PlanStep) []string
 }
 
 // Runner executes an ActionPlan with per-tool failure isolation, process-group
@@ -156,6 +169,9 @@ func NewRunner(opts RunnerOptions) *Runner {
 	}
 	if opts.Bootstrap == nil {
 		opts.Bootstrap = BootstrapMise
+	}
+	if opts.KeptByMise == nil {
+		opts.KeptByMise = (&Inspector{HomeDir: opts.HomeDir, LookPath: opts.LookPath}).KeptByMise
 	}
 	return &Runner{opts: opts}
 }
@@ -433,6 +449,12 @@ func (r *Runner) runToolStep(
 		}
 	}
 
+	if step.RemovesWithMise() {
+		result.Kept = r.opts.KeptByMise(ctx, step)
+		if note := result.Note(); note != "" {
+			lineCallback(note)
+		}
+	}
 	result.Success = true
 	return result
 }

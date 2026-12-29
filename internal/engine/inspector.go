@@ -176,18 +176,15 @@ func (i *Inspector) InspectLocal(ctx context.Context, cat *catalog.Catalog) map[
 	}
 
 	misePath, miseFound := FindMise(i.LookPath, i.HomeDir)
-	installedByMise := make(map[string]miseInstalled)
+	var installedByMise, global map[string]miseInstalled
 	if miseFound {
-		installedByMise = i.readMiseInstalled(ctx, misePath)
+		requested := i.listMise(ctx, misePath, "--global", "--json", "--cd", "/")
+		installedByMise, global = i.usedMiseInstalls(ctx, misePath, requested), indexMise(requested)
 	}
 
 	legacy := i.readLegacyUbi()
-	var global map[string]miseInstalled
 	for _, tool := range cat.Tools {
 		if miseFound && tool.UsesGlobalMise() {
-			if global == nil {
-				global = i.readMiseGlobal(ctx, misePath)
-			}
 			state := i.inspectTool(ctx, tool, global)
 			if state.Provenance == domain.ProvenanceNone && (hasExplicitMiseRequest(global, tool) || hasExplicitMiseRequest(installedByMise, tool)) {
 				state.Owner = domain.OwnerMiseProject
@@ -449,38 +446,53 @@ type miseInstalled struct {
 	Missing     bool
 }
 
-// readMiseGlobal returns the tools in the global mise config.
-func (i *Inspector) readMiseGlobal(ctx context.Context, misePath string) map[string]miseInstalled {
-	index := make(map[string]miseInstalled)
-	for key, entries := range i.listMise(ctx, misePath, "--global", "--json", "--cd", "/") {
-		addMiseEntries(index, key, entries)
+// usedMiseInstalls returns the versions that mise can start here: installed, and
+// asked for by the config that applies to this directory or by the global one.
+// mise keeps more on disk, such as files that a removal left behind or a version
+// that only another project uses. "mise upgrade" ignores those, so they don't
+// count as installed. When the global config can't be read, everything counts.
+func (i *Inspector) usedMiseInstalls(
+	ctx context.Context, misePath string, global map[string][]miseEntry,
+) map[string]miseInstalled {
+	installed := i.listMise(ctx, misePath, "--installed", "--json")
+	if global == nil {
+		return indexMise(installed)
 	}
-	return index
+	for key, entries := range installed {
+		installed[key] = slices.DeleteFunc(entries, func(entry miseEntry) bool {
+			inactive := entry.Active != nil && !*entry.Active
+			return inactive && !slices.ContainsFunc(global[key], func(requested miseEntry) bool {
+				return requested.Version == entry.Version
+			})
+		})
+	}
+	return indexMise(installed)
 }
 
-// readMiseInstalled returns the installed tools that some mise config needs.
-// mise also keeps files that none needs, such as a tool that was only taken out
-// of the config. Those can't be started, and "mise upgrade" ignores them, so
-// they don't count as installed.
-func (i *Inspector) readMiseInstalled(ctx context.Context, misePath string) map[string]miseInstalled {
-	unused := make(map[string]bool)
-	for _, entries := range i.listMise(ctx, misePath, "--prunable", "--json") {
+// KeptByMise returns the versions that mise still has on disk after a removal
+// step. "mise prune" keeps one that is running or that another config needs, and
+// reports success.
+func (i *Inspector) KeptByMise(ctx context.Context, step domain.PlanStep) []string {
+	i = i.withDefaults()
+	misePath, found := FindMise(i.LookPath, i.HomeDir)
+	if !found {
+		return nil
+	}
+	var versions []string
+	for key, entries := range i.listMise(ctx, misePath, "--installed", "--json") {
+		name, _, _ := strings.Cut(key, "[")
+		if !strings.EqualFold(name, miseSpec(step.Tool)) && !strings.EqualFold(name, step.LegacySpec) {
+			continue
+		}
 		for _, entry := range entries {
-			if entry.InstallPath != "" {
-				unused[entry.InstallPath] = true
-			}
+			versions = append(versions, entry.Version)
 		}
 	}
-	index := make(map[string]miseInstalled)
-	for key, entries := range i.listMise(ctx, misePath, "--installed", "--json") {
-		addMiseEntries(index, key, slices.DeleteFunc(entries, func(entry miseEntry) bool {
-			return unused[entry.InstallPath]
-		}))
-	}
-	return index
+	slices.Sort(versions)
+	return versions
 }
 
-// listMise runs "mise ls" and returns its entries by tool, or none if it fails.
+// listMise runs "mise ls" and returns its entries by tool, or nil if it fails.
 func (i *Inspector) listMise(ctx context.Context, misePath string, args ...string) map[string][]miseEntry {
 	out, err := i.Runner.Output(ctx, misePath, append([]string{"ls"}, args...)...)
 	if err != nil || len(bytes.TrimSpace(out)) == 0 {
@@ -502,12 +514,21 @@ func (i *Inspector) listMise(ctx context.Context, misePath string, args ...strin
 	}
 
 	var list []miseEntry
-	if err := json.Unmarshal(out, &list); err == nil {
-		for _, entry := range list {
-			grouped[entry.Name] = append(grouped[entry.Name], entry)
-		}
+	if err := json.Unmarshal(out, &list); err != nil {
+		return nil
+	}
+	for _, entry := range list {
+		grouped[entry.Name] = append(grouped[entry.Name], entry)
 	}
 	return grouped
+}
+
+func indexMise(listed map[string][]miseEntry) map[string]miseInstalled {
+	index := make(map[string]miseInstalled)
+	for key, entries := range listed {
+		addMiseEntries(index, key, entries)
+	}
+	return index
 }
 
 func addMiseEntries(index map[string]miseInstalled, groupKey string, entries []miseEntry) {

@@ -28,7 +28,6 @@ type host struct {
 	files     map[string]string // other files, by path
 	global    string            // mise ls --global
 	installed string            // mise ls --installed
-	unused    string            // mise ls --prunable
 	deadShim  bool              // running the copy fails, as a shim without a version does
 	dpkgFiles []string          // paths that dpkg knows
 	readOnly  bool              // the user can change nothing outside HOME
@@ -105,8 +104,6 @@ func (h host) inspect(t *testing.T, tool domain.Tool) (domain.ToolState, []strin
 			switch {
 			case name == "/opt/mise" && strings.HasPrefix(command, "ls") && strings.Contains(command, "--global"):
 				return []byte(expand(h.global)), nil
-			case name == "/opt/mise" && strings.HasPrefix(command, "ls") && strings.Contains(command, "--prunable"):
-				return []byte(expand(h.unused)), nil
 			case name == "/opt/mise" && strings.HasPrefix(command, "ls"):
 				return []byte(expand(h.installed)), nil
 			case name == "/opt/mise" && strings.HasPrefix(command, "latest"):
@@ -425,16 +422,16 @@ func TestOwnershipCases(t *testing.T) {
 	}
 }
 
-// TestUnusedMiseInstalls covers files that mise keeps although no config asks
-// for them: they can't be started, and "mise upgrade" ignores them.
-func TestUnusedMiseInstalls(t *testing.T) {
+// TestMiseInstallsThatNothingHereUses covers versions that mise keeps on disk
+// although no config that applies here asks for them. They can't be started here,
+// and "mise upgrade" ignores them.
+func TestMiseInstallsThatNothingHereUses(t *testing.T) {
 	t.Parallel()
 	const (
 		shim   = "HOME/.local/share/mise/shims/tool"
 		mise   = "HOME/.local/bin/mise"
 		github = `"github:owner/tool":[{"version":"1.0.0","install_path":"HOME/installs/github-owner-tool/1.0.0","installed":true,"active":%s}]`
 		ubi    = `"ubi:owner/tool":[{"version":"0.5.0","install_path":"HOME/installs/ubi-owner-tool/0.5.0","installed":true,"active":false}]`
-		older  = `"github:owner/tool":[{"version":"0.9.0","install_path":"HOME/installs/github-owner-tool/0.9.0","installed":true,"active":false}]`
 	)
 	active, inactive := strings.ReplaceAll(github, "%s", "true"), strings.ReplaceAll(github, "%s", "false")
 	tool := testTool("tool", "tool", domain.BackendMiseGitHub, "owner/tool")
@@ -444,13 +441,19 @@ func TestUnusedMiseInstalls(t *testing.T) {
 		host host
 		want string // the installed version
 	}{
-		{"removed from the config, files left", host{path: shim, link: mise, deadShim: true, installed: "{" + inactive + "}", unused: "{" + inactive + "}"}, ""},
-		{"the same without a shim", host{installed: "{" + inactive + "}", unused: "{" + inactive + "}"}, ""},
-		{"removed, and an old ubi copy left", host{path: shim, link: mise, deadShim: true, installed: "{" + ubi + "}", unused: "{" + ubi + "}"}, ""},
-		{"installed, with an old ubi copy left", host{path: shim, link: mise, installed: "{" + active + "," + ubi + "}", unused: "{" + ubi + "}"}, "1.0.0"},
-		{"needed by another project", host{path: shim, link: mise, deadShim: true, installed: "{" + inactive + "}", unused: "{}"}, "1.0.0"},
-		{"only the version before the upgrade is unused", host{path: shim, link: mise, installed: "{" + active + "}", unused: "{" + older + "}"}, "1.0.0"},
-		{"a mise that can't tell", host{path: shim, link: mise, installed: "{" + active + "}", unused: "mise ERROR unexpected argument"}, "1.0.0"},
+		// mise lists these alike: files that a removal left behind, a version
+		// that only another project uses, and one that is still running.
+		{"no config here asks for it", host{path: shim, link: mise, deadShim: true, installed: "{" + inactive + "}", global: "{}"}, ""},
+		{"the same without a shim", host{installed: "{" + inactive + "}", global: "{}"}, ""},
+		{"an old ubi copy left", host{path: shim, link: mise, deadShim: true, installed: "{" + ubi + "}", global: "{}"}, ""},
+		{"installed, with an old ubi copy left", host{path: shim, link: mise, installed: "{" + active + "," + ubi + "}", global: "{" + active + "}"}, "1.0.0"},
+		{"only the project here uses it", host{path: shim, link: mise, installed: "{" + active + "}", global: "{}"}, "1.0.0"},
+		{"the project here asks for a version that is missing", host{path: shim, link: mise, deadShim: true, installed: "{" + inactive + "}", global: "{" + active + "}"}, "1.0.0"},
+		{"the same, with an older version left", host{
+			path: shim, link: mise, deadShim: true, global: "{" + active + "}",
+			installed: strings.Replace("{"+inactive+"}", "[", `[{"version":"0.9.0","install_path":"HOME/installs/github-owner-tool/0.9.0","installed":true,"active":false},`, 1),
+		}, "1.0.0"},
+		{"a global config that mise can't read", host{path: shim, link: mise, installed: "{" + inactive + "}", global: "mise ERROR"}, "1.0.0"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()

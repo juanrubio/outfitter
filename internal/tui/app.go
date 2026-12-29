@@ -1711,7 +1711,7 @@ func (m *Model) finishLiveExecution(result engine.PlanResult) tea.Cmd {
 	m.removeStrays = false
 	m.clearSucceededActions()
 
-	straySuffix := ""
+	suffix := ""
 	removedStrays, failedStrays := 0, 0
 	for _, stray := range result.Strays {
 		if stray.Removed {
@@ -1732,18 +1732,19 @@ func (m *Model) finishLiveExecution(result engine.PlanResult) tea.Cmd {
 		if removedStrays == 1 {
 			noun = "stray"
 		}
-		straySuffix += fmt.Sprintf(" · removed %d %s", removedStrays, noun)
+		suffix += fmt.Sprintf(" · removed %d %s", removedStrays, noun)
 	}
 	if failedStrays > 0 {
-		straySuffix += fmt.Sprintf(" · %d stray removals failed", failedStrays)
+		suffix += fmt.Sprintf(" · %d stray removals failed", failedStrays)
 	}
+	suffix += keptSuffix(result.Steps)
 
 	if result.LogPath != "" {
 		m.notice = fmt.Sprintf("Execution finished: %d succeeded, %d failed%s · log %s",
-			result.Succeeded(), result.Failed(), straySuffix, result.LogPath)
+			result.Succeeded(), result.Failed(), suffix, result.LogPath)
 	} else {
 		m.notice = fmt.Sprintf("Execution finished: %d succeeded, %d failed%s",
-			result.Succeeded(), result.Failed(), straySuffix)
+			result.Succeeded(), result.Failed(), suffix)
 	}
 
 	// When the user already left the execution view, the run finished
@@ -1755,6 +1756,25 @@ func (m *Model) finishLiveExecution(result engine.PlanResult) tea.Cmd {
 		return m.schedulePostExecutionRefresh()
 	}
 	return nil
+}
+
+// keptSuffix says in the notice line which removed tools mise kept. The line has
+// room for one; the log names them all.
+func keptSuffix(steps []engine.StepResult) string {
+	var names []string
+	for _, step := range steps {
+		if len(step.Kept) > 0 {
+			names = append(names, step.Step.Tool.Name)
+		}
+	}
+	switch len(names) {
+	case 0:
+		return ""
+	case 1:
+		return " · " + names[0] + " stays on disk (running, or in another mise config)"
+	default:
+		return fmt.Sprintf(" · %d tools stay on disk", len(names))
+	}
 }
 
 // executionOutcome reports whether the current execution has finished and

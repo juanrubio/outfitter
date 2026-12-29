@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -829,6 +830,35 @@ func TestLiveStrayRunReachesFullProgress(t *testing.T) {
 	}
 	if !strings.Contains(updated.notice, "removed 1 stray") {
 		t.Fatalf("notice = %q, want stray removal summary", updated.notice)
+	}
+}
+
+func TestExecutionNoticeSaysWhatStays(t *testing.T) {
+	t.Setenv("NO_COLOR", "")
+	step := func(name string, kept ...string) engine.StepResult {
+		return engine.StepResult{Step: domain.PlanStep{Tool: domain.Tool{ID: name, Name: name}}, Success: true, Kept: kept}
+	}
+	stray := []engine.StrayResult{{ToolID: "bat", Path: "/x/bat", Err: errors.New("no")}}
+	for _, test := range []struct {
+		steps  []engine.StepResult
+		strays []engine.StrayResult
+		width  int
+		want   string // on the screen, so not cut off
+	}{
+		{[]engine.StepResult{step("Glow")}, nil, 80, "1 succeeded, 0 failed · log"},
+		{[]engine.StepResult{step("Glow", "3.1.0")}, nil, 80, "0 failed · Glow stays on disk"},
+		{[]engine.StepResult{step("Glow", "3.1.0"), step("jq")}, nil, 120, "0 failed · Glow stays on disk (running, or in another mise config)"},
+		{[]engine.StepResult{step("Glow", "3.1.0"), step("jq", "1.7.1")}, stray, 120, "1 stray removals failed · 2 tools stay on disk · log"},
+	} {
+		m, err := NewModel(Options{Demo: true, Width: test.width, Height: 40})
+		if err != nil {
+			t.Fatal(err)
+		}
+		m.view = "applying"
+		m.finishLiveExecution(engine.PlanResult{Steps: test.steps, Strays: test.strays, LogPath: "/x.log"})
+		if screen := m.View().Content; !strings.Contains(screen, test.want) {
+			t.Errorf("width %d: the screen lacks %q; notice = %q", test.width, test.want, m.notice)
+		}
 	}
 }
 

@@ -20,7 +20,6 @@ entry='[{"version":"1.0.0","install_path":"HOME/installs/tool/1.0.0","installed"
 case "$*" in
 'ls --installed --json') echo "{\"github:owner/tool\":$entry}" ;;
 'ls --global --json --cd /') echo "{\"node\":$entry}" ;;
-'ls --prunable --json') echo '{}' ;;
 'latest github:owner/tool') echo 1.1.0 ;;
 'which outfitter') echo 'HOME/outfitter' ;;
 esac
