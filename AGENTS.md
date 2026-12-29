@@ -42,7 +42,8 @@ make release-build VERSION=x.y.z
 - Adding a tool changes `default_catalog.toml`, the ID list in
   `TestLoadDefault`, its row in `docs/specs/product.md`, its demo state in
   `internal/demo/demo.go` (and the mockup data if needed), and the counts that
-  `make docs-check` reports. No other test should need a new number.
+  `make docs-check` reports. No other test should need a new number. Removing
+  one also adds its ID to `retiredTools` in `internal/catalog/catalog.go`.
 - Every document except the root collaboration files lives under `docs/`.
   Run `make docs-check` after moving or editing documentation.
 

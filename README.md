@@ -85,7 +85,7 @@ Every mutating command first builds the ordered execution plan. Preview safely w
 
 ## Customizing your catalog (`catalog.toml`)
 
-Outfitter ships with a built-in catalog of **53 curated tools** across 5 categories and 4 profiles (`desktop`, `server`, `harnesses`, `minimal`), embedded in the binary. There is nothing to generate before your first run: Outfitter works out of the box with those defaults.
+Outfitter ships with a built-in catalog of **51 curated tools** across 5 categories and 4 profiles (`desktop`, `server`, `harnesses`, `minimal`), embedded in the binary. There is nothing to generate before your first run: Outfitter works out of the box with those defaults.
 
 A **user catalog** is optional. Use one only when you want to override a built-in tool, add your own tools, disable a tool, or define a custom profile. A user catalog declares how it combines with the built-in catalog in an optional header:
 
@@ -185,7 +185,7 @@ The update method follows how the running binary was installed: mise-managed cop
 
 ## Good to know
 
-- **No disappearing NPM harnesses.** Node-based coding agents (`codex`, `pi`, `gemini-cli`, `copilot-cli`, `openclaw`, `mcporter`, `oracle`, `summarize`) run on a `mise`-managed Node LTS runtime with stable shims, so switching project Node versions in `nvm` never breaks your global AI CLIs.
+- **No disappearing NPM harnesses.** Node-based coding agents (`codex`, `pi`, `copilot-cli`, `openclaw`, `mcporter`, `oracle`, `summarize`) run on a `mise`-managed Node LTS runtime with stable shims, so switching project Node versions in `nvm` never breaks your global AI CLIs.
 - **Per-tool failure isolation and structured logs.** If one upstream installer fails during a bulk update, Outfitter records its exit code and continues updating the remaining independent tools. Every run writes a full timestamped log to `~/.local/state/outfitter/logs/run-<timestamp>.log`.
 - **Shadowed binaries are opt-in by item.** When an unmanaged binary on `PATH` hides a managed one, the status bar counts it; pressing `S` lists every path and version first, and only the copies you leave checked are removed. A copy that belongs to another manager (APT, Homebrew, nvm, pip, Bun), or whose owner is unknown, is reported but never offered for removal. Copies from npm are removed with `npm uninstall`, but never with `sudo`: a copy in a system directory stays. The [full table](docs/specs/product.md#34-who-owns-an-installed-program) lists every owner.
 - **Companion bundle support.** Native vendor installers handle special layouts automatically — including extracting `codexbar`'s `CodexBarCLI` executable alongside its required `CodexBarCLI_CodexBarCore.bundle` into `~/.local/share/outfitter/codexbar/` and symlinking `~/.local/bin/codexbar`.

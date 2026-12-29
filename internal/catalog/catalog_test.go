@@ -33,10 +33,10 @@ func TestLoadDefault(t *testing.T) {
 		tools []string
 	}{
 		{"harnesses", 1, "CODING HARNESSES", []string{
-			"claude-code", "codex", "muse", "antigravity-cli", "opencode", "pi", "omp", "gemini-cli", "copilot-cli",
+			"claude-code", "codex", "muse", "antigravity-cli", "opencode", "pi", "omp", "copilot-cli",
 		}},
 		{"ai-tuis", 2, "AI TUIS & PERSONAL TOOLS", []string{
-			"boardwalk", "trailmark", "quotary", "codexbar", "mercadona-cli", "openusage", "synth-city",
+			"boardwalk", "trailmark", "quotary", "codexbar", "openusage", "synth-city",
 		}},
 		{"terminal", 3, "TERMINAL & SESSION MANAGEMENT", []string{
 			"tmux", "byobu", "hive", "herdr", "gh", "gh-dash", "lazygit", "fzf", "delta", "glow", "ripgrep", "fd", "jq", "btop",
@@ -379,6 +379,45 @@ disabled = true
 		profile, _ := cat.ProfileByID(profileID)
 		if contains(profile.Tools, "btop") {
 			t.Fatalf("profile %q still contains disabled btop", profileID)
+		}
+	}
+}
+
+// TestOverrideOfRetiredTool covers user catalogs that still change or hide a
+// tool that is no longer built in.
+func TestOverrideOfRetiredTool(t *testing.T) {
+	for _, override := range []string{"disabled = true", `version_request = "1.2.3"`, `profiles = ["minimal"]`, `binary = "other"`} {
+		cat, err := catalog.LoadFromBytes([]byte("[[tools]]\nid = \"gemini-cli\"\n" + override + "\n"))
+		if err != nil {
+			t.Errorf("%s: %v", override, err)
+			continue
+		}
+		if _, ok := cat.ToolByID("gemini-cli"); ok {
+			t.Errorf("%s: the tool is back", override)
+		}
+	}
+
+	cat, err := catalog.LoadFromBytes([]byte(`
+[[tools]]
+id = "gemini-cli"
+binary = "gemini"
+backend = "mise:npm"
+package = "@google/gemini-cli"
+profiles = ["minimal"]
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tool, ok := cat.ToolByID("gemini-cli"); !ok || !slices.Contains(tool.Profiles, "minimal") {
+		t.Errorf("a complete entry should add the tool, got %+v", tool)
+	}
+
+	for name, broken := range map[string]string{
+		"an unknown tool":       "[[tools]]\nid = \"gemini-cil\"\ndisabled = true\n",
+		"a replacement catalog": "[catalog]\nmode = \"replace\"\n[[tools]]\nid = \"gemini-cli\"\ndisabled = true\n",
+	} {
+		if _, err := catalog.LoadFromBytes([]byte(broken)); err == nil {
+			t.Errorf("%s: want an error", name)
 		}
 	}
 }

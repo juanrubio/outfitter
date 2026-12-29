@@ -40,7 +40,7 @@ func testDeps(t *testing.T) (Deps, *catalog.Catalog) {
 		Provenance:       domain.ProvenanceMise,
 		CheckStatus:      domain.StatusReady,
 	}
-	states["gemini-cli"] = domain.ToolState{
+	states["copilot-cli"] = domain.ToolState{
 		LatestVersion: "0.43.0",
 		Provenance:    domain.ProvenanceNone,
 		CheckStatus:   domain.StatusReady,
@@ -128,7 +128,7 @@ func TestStatusHumanAndJSON(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"codex", "0.163.0", "0.165.0", "update available", "gemini-cli", "not installed"} {
+	for _, want := range []string{"codex", "0.163.0", "0.165.0", "update available", "copilot-cli", "not installed"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("status output missing %q:\n%s", want, out)
 		}
@@ -413,15 +413,15 @@ func TestProfileApplyInteractiveAnswers(t *testing.T) {
 
 func TestInstallDryRunAndUnknown(t *testing.T) {
 	deps, _ := testDeps(t)
-	out, err := runCLI(t, deps, "install", "gemini-cli", "--dry-run")
+	out, err := runCLI(t, deps, "install", "copilot-cli", "--dry-run")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, "install gemini-cli") || !strings.Contains(out, "$ mise use --global") {
+	if !strings.Contains(out, "install copilot-cli") || !strings.Contains(out, "$ mise use --global") {
 		t.Fatalf("unexpected install dry-run:\n%s", out)
 	}
 
-	out, err = runCLI(t, deps, "install", "gemini-cli", "--dry-run", "--json")
+	out, err = runCLI(t, deps, "install", "copilot-cli", "--dry-run", "--json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -467,7 +467,7 @@ func TestInstallDryRunAndUnknown(t *testing.T) {
 
 func TestInstallNonTTYAndConfirmedExitCodes(t *testing.T) {
 	deps, _ := testDeps(t)
-	_, err := runCLI(t, deps, "install", "gemini-cli")
+	_, err := runCLI(t, deps, "install", "copilot-cli")
 	requireExit(t, err, 2)
 
 	deps.RunPlan = func(_ context.Context, plan domain.ActionPlan, _ func(engine.StepEvent)) engine.PlanResult {
@@ -478,7 +478,7 @@ func TestInstallNonTTYAndConfirmedExitCodes(t *testing.T) {
 		}
 		return result
 	}
-	out, err := runCLI(t, deps, "install", "gemini-cli", "--yes", "--json")
+	out, err := runCLI(t, deps, "install", "copilot-cli", "--yes", "--json")
 	requireExit(t, err, 1)
 	var payload jsonRunResult
 	if err := json.Unmarshal([]byte(out), &payload); err != nil {
@@ -495,7 +495,7 @@ func TestUpdateAllDryRunAndSpecific(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, "update codex") || strings.Contains(out, "update gemini-cli") {
+	if !strings.Contains(out, "update codex") || strings.Contains(out, "update copilot-cli") {
 		t.Fatalf("unexpected update --all plan:\n%s", out)
 	}
 
@@ -702,9 +702,9 @@ func TestRemoveUnmanagedDryRun(t *testing.T) {
 	baseInspect := deps.InspectLocal
 	deps.InspectLocal = func(ctx context.Context, cat *catalog.Catalog) map[string]domain.ToolState {
 		states := baseInspect(ctx, cat)
-		states["gemini-cli"] = domain.ToolState{
+		states["copilot-cli"] = domain.ToolState{
 			InstalledVersion: "0.43.0", LatestVersion: "0.64.0",
-			BinaryPath:  "/home/u/.local/bin/gemini",
+			BinaryPath:  "/home/u/.local/bin/copilot",
 			Provenance:  domain.ProvenanceExternal,
 			Owner:       domain.OwnerStandalone,
 			CheckStatus: domain.StatusReady,
@@ -719,11 +719,11 @@ func TestRemoveUnmanagedDryRun(t *testing.T) {
 		return states
 	}
 
-	out, err := runCLI(t, deps, "remove", "gemini-cli", "--dry-run")
+	out, err := runCLI(t, deps, "remove", "copilot-cli", "--dry-run")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, "$ rm /home/u/.local/bin/gemini") {
+	if !strings.Contains(out, "$ rm /home/u/.local/bin/copilot") {
 		t.Errorf("external remove should delete the binary directly:\n%s", out)
 	}
 	if strings.Contains(out, "mise unuse") {

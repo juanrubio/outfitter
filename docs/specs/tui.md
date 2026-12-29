@@ -43,28 +43,28 @@ At `100` columns or wider, the interface uses a split master-detail view:
 - **Right pane (38% width):** Selected tool inspector + **Pending Action Plan** summary at the bottom right.
 
 ```text
-  OUTFITTER   Profile: Full Desktop (custom) · mise 2026.10.1 ready       18/28 installed · 4 outdated · Plan: +2 ↑4
+  OUTFITTER   Profile: Full Desktop (custom) · mise 2026.10.1 ready       17/26 installed · 4 outdated · Plan: +2 ↑4
   ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-  Filter: All (28)  │  Category: All (1-4)  │  [p] Profile  [u] Queue 4 updates  [a] Apply plan (6)       Checked 1m ago
+  Filter: All (26)  │  Category: All (1-4)  │  [p] Profile  [u] Queue 4 updates  [a] Apply plan (6)       Checked 1m ago
 
-  ▼ 1 · CODING HARNESSES (6/8 installed · 2 updates)        │  OpenAI Codex CLI                               codex
+  ▼ 1 · CODING HARNESSES (6/7 installed · 2 updates)        │  OpenAI Codex CLI                               codex
     [✓] Claude Code          2.1.289           vendor       │  OpenAI's local coding agent CLI for terminal workflows.
   > [↑] Codex CLI            0.163.0 → 0.165.0 mise:npm     │
     [↑] Muse Code            1.4.10  → 1.4.12  vendor       │  STATUS & VERSIONS
     [✓] Antigravity CLI      1.4.2             vendor       │  State          Update queued (0.163.0 → 0.165.0)
     [✓] OpenCode v2          2.0.23            vendor       │  Binary path    ~/.local/share/mise/shims/codex
     [✓] Pi Coding Agent      1.3.0             mise:npm     │  Backend        mise:npm (@openai/codex)
-    [+] Gemini CLI           — → 0.43.0        mise:npm     │  Provenance     Managed via mise Node LTS runtime
-    [ ] GitHub Copilot CLI   — (1.0.63)        mise:npm     │  Profiles       Desktop · Server · Harnesses · Minimal
+    [+] GitHub Copilot CLI   — → 1.0.63        mise:npm     │  Provenance     Managed via mise Node LTS runtime
+                                                            │  Profiles       Desktop · Server · Harnesses · Minimal
                                                             │
-  ▼ 2 · AI TUIS & PERSONAL TOOLS (4/6 installed · 1 update) │  COMMANDS FOR THIS TOOL
+  ▼ 2 · AI TUIS & PERSONAL TOOLS (3/5 installed · 1 update) │  COMMANDS FOR THIS TOOL
     [✓] Boardwalk            0.4.2             mise:ubi     │  Install        mise use --global npm:@openai/codex@latest
     [↑] Trailmark            0.3.0   → 0.3.1   mise:ubi     │  Update         mise upgrade npm:@openai/codex
     [+] Quotary              — → 0.1.0-dev     source       │  Uninstall      mise unuse --global npm:@openai/codex && …
     [ ] CodexBar CLI         — (0.77.0)        vendor       │
     [✓] OpenClaw             2026.9.6          mise:npm     │  ──────────────────────────────────────────────────────
-    [✓] mercadona-cli        1.0.0             mise:npm     │  PENDING ACTION PLAN (6 actions ready)
-                                                            │  + Install (2)  gemini-cli, quotary
+                                                            │  PENDING ACTION PLAN (6 actions ready)
+                                                            │  + Install (2)  copilot-cli, quotary
   ▼ 3 · TERMINAL & SESSION MGMT (6/11 installed · 1 update) │  ↑ Update  (4)  codex, muse, trailmark, lazygit
     [✓] tmux                 3.4-1ubuntu1      apt          │  - Remove  (0)  none
     [✓] Hive                 0.1.2             mise:ubi     │
@@ -79,15 +79,15 @@ At `100` columns or wider, the interface uses a split master-detail view:
 Between `80` and `99` columns, the catalog list takes the full width so version diffs and backend badges never wrap or clip. Pressing `Enter` opens the selected tool's inspector as a full-screen card; `Esc` returns to the exact scroll position.
 
 ```text
-  OUTFITTER  Desktop · mise ready        18/28 inst · 4 outdated · Plan: +2 ↑4
+  OUTFITTER  Desktop · mise ready        17/26 inst · 4 outdated · Plan: +2 ↑4
   ────────────────────────────────────────────────────────────────────────────
-  ▼ 1 · CODING HARNESSES (6/8)
+  ▼ 1 · CODING HARNESSES (6/7)
     [✓] Claude Code          2.1.289            vendor
   > [↑] Codex CLI            0.163.0 → 0.165.0  mise:npm
     [↑] Muse Code            1.4.10  → 1.4.12   vendor
     [✓] Antigravity CLI      1.4.2              vendor
-    [+] Gemini CLI           — → 0.43.0         mise:npm
-  ▼ 2 · AI TUIS & PERSONAL TOOLS (4/6)
+    [+] GitHub Copilot CLI   — → 1.0.63         mise:npm
+  ▼ 2 · AI TUIS & PERSONAL TOOLS (3/5)
     [✓] Boardwalk            0.4.2              mise:ubi
     [↑] Trailmark            0.3.0   → 0.3.1    mise:ubi
     [+] Quotary              — → 0.1.0-dev      source
@@ -120,9 +120,9 @@ Every tool has an **Installed State** on disk and a **Desired State** in the TUI
 
 Pressing `p` opens the **Profile Selector** overlay, allowing you to outfit a machine in seconds:
 
-1. **Full Desktop (`desktop`) includes 51 tools** across Coding Harnesses, AI TUIs & Personal Tools, Terminal & Session Management, and Agent & CLI Utilities.
-2. **Headless Server / VPS (`server`) includes 41 tools** for remote Ubuntu agent hosts (like a Hetzner VPS or home server). It omits `pi`, `gemini-cli`, `copilot-cli`, `quotary`, `codexbar`, `glow`, `browser-use`, `mcporter`, `oracle`, and `summarize`.
-3. **Coding Harnesses Only (`harnesses`) includes 9 tools** and covers `claude-code`, `codex`, `muse`, `antigravity-cli`, `opencode`, `pi`, `omp`, `gemini-cli`, and `copilot-cli`.
+1. **Full Desktop (`desktop`) includes 49 tools** across Coding Harnesses, AI TUIs & Personal Tools, Terminal & Session Management, and Agent & CLI Utilities.
+2. **Headless Server / VPS (`server`) includes 40 tools** for remote Ubuntu agent hosts (like a Hetzner VPS or home server). It omits `pi`, `copilot-cli`, `quotary`, `codexbar`, `glow`, `browser-use`, `mcporter`, `oracle`, and `summarize`.
+3. **Coding Harnesses Only (`harnesses`) includes 8 tools** and covers `claude-code`, `codex`, `muse`, `antigravity-cli`, `opencode`, `pi`, `omp`, and `copilot-cli`.
 4. **Minimal Core (`minimal`) — 10 tools:** `claude-code`, `codex`, `boardwalk`, `trailmark`, `tmux`, `gh`, `fzf`, `ripgrep`, `jq`, `zoxide`.
 
 Selecting a profile queues `[+]` for any missing tools in that profile (without automatically queuing `[-]` removals for extra tools already installed unless the user presses `P` for strict profile sync).

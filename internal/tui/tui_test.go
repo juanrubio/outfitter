@@ -46,9 +46,9 @@ func TestRenderDimensions(t *testing.T) {
 
 func TestRenderThemesPreserveMarkers(t *testing.T) {
 	actions := map[string]domain.DesiredAction{
-		"gemini-cli": domain.ActionInstall,
-		"quotary":    domain.ActionInstall,
-		"codex":      domain.ActionUpdate,
+		"copilot-cli": domain.ActionInstall,
+		"quotary":     domain.ActionInstall,
+		"codex":       domain.ActionUpdate,
 	}
 	cases := []struct {
 		name string
@@ -283,8 +283,8 @@ func TestAcceptanceNavigationAndPlanMutations(t *testing.T) {
 	}
 
 	pressKey(m, tea.KeyPgDown, "")
-	if m.selected != "trailmark" {
-		t.Fatalf("pgdown selected %q, want trailmark", m.selected)
+	if m.selected != "quotary" {
+		t.Fatalf("pgdown selected %q, want quotary", m.selected)
 	}
 	pressKey(m, tea.KeyPgUp, "")
 	if m.selected != "claude-code" {
@@ -323,17 +323,17 @@ func TestAcceptanceNavigationAndPlanMutations(t *testing.T) {
 	if m.actions["muse"] != domain.ActionUpdate {
 		t.Fatalf("U queued %q, want update", m.actions["muse"])
 	}
-	m.selected = "gemini-cli"
+	m.selected = "copilot-cli"
 	pressKey(m, 'U', "U")
-	if m.actions["gemini-cli"] != domain.ActionInstall {
-		t.Fatalf("U on uninstalled queued %q, want install", m.actions["gemini-cli"])
+	if m.actions["copilot-cli"] != domain.ActionInstall {
+		t.Fatalf("U on uninstalled queued %q, want install", m.actions["copilot-cli"])
 	}
 
 	m.actions = make(map[string]domain.DesiredAction)
 	m.rebuildPlan()
 	m.selected = "codex"
 	pressKey(m, 'g', "g")
-	for _, id := range []string{"omp", "gemini-cli", "copilot-cli"} {
+	for _, id := range []string{"omp", "copilot-cli"} {
 		if m.actions[id] != domain.ActionInstall {
 			t.Errorf("g did not queue install for %s: %q", id, m.actions[id])
 		}
@@ -388,7 +388,7 @@ func TestFilterCycling(t *testing.T) {
 		t.Fatalf("filter = %q, want pending", m.filter)
 	}
 	ids := m.visibleToolIDs()
-	if len(ids) != 2 || ids[0] != "gemini-cli" || ids[1] != "quotary" {
+	if len(ids) != 2 || ids[0] != "copilot-cli" || ids[1] != "quotary" {
 		t.Fatalf("pending visible = %v", ids)
 	}
 
@@ -474,7 +474,7 @@ func TestProfileSelectorAppliesServerProfile(t *testing.T) {
 	if m.actions["btop"] != domain.ActionInstall {
 		t.Fatalf("server profile did not queue btop install: %q", m.actions["btop"])
 	}
-	if _, ok := m.actions["gemini-cli"]; ok {
+	if _, ok := m.actions["copilot-cli"]; ok {
 		t.Fatal("server profile kept a non-member uninstalled install")
 	}
 	if !strings.Contains(m.notice, "Headless Server / VPS") {
@@ -720,14 +720,14 @@ func TestShadowSweepHeaderAndKey(t *testing.T) {
 	}
 
 	// An npm that runs as the user needs no password, wherever it is.
-	state = m.states["gemini-cli"]
-	state.ShadowedBy, state.ShadowVersion, state.ShadowOwner = "/usr/local/bin/gemini", "0.1.0", domain.OwnerNPM
-	state.RemovalCommand = "/usr/local/bin/npm uninstall -g --prefix /usr/local @google/gemini-cli"
-	m.states["gemini-cli"] = state
+	state = m.states["copilot-cli"]
+	state.ShadowedBy, state.ShadowVersion, state.ShadowOwner = "/usr/local/bin/copilot", "0.1.0", domain.OwnerNPM
+	state.RemovalCommand = "/usr/local/bin/npm uninstall -g --prefix /usr/local @github/copilot"
+	m.states["copilot-cli"] = state
 	swept = nil
 	pressKey(m, 'S', "S")
 	_, _ = m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
-	if m.pendingShadowSweep || len(swept) != 1 || swept[0] != "/usr/local/bin/gemini" {
+	if m.pendingShadowSweep || len(swept) != 1 || swept[0] != "/usr/local/bin/copilot" {
 		t.Fatalf("pending = %v, swept = %v, want the npm copy removed without sudo", m.pendingShadowSweep, swept)
 	}
 }

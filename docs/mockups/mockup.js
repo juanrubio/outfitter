@@ -601,7 +601,7 @@
       { state: 'done', name: 'OpenAI Codex CLI', detail: '0.163.0 → 0.165.0', backend: 'mise:npm', time: '1.8s', cmd: 'mise upgrade npm:@openai/codex' },
       { state: 'done', name: 'Trailmark', detail: '0.3.0 → 0.3.1', backend: 'mise:ubi', time: '1.1s', cmd: 'mise upgrade ubi:juanrubio/trailmark' },
       { state: 'done', name: 'Lazygit', detail: '0.44.0 → 0.45.1', backend: 'mise:aqua', time: '0.9s', cmd: 'mise upgrade aqua:jesseduffield/lazygit' },
-      { state: 'done', name: 'Gemini CLI', detail: '— → 0.43.0', backend: 'mise:npm', time: '2.4s', cmd: 'mise use --global npm:@google/gemini-cli@latest' },
+      { state: 'done', name: 'GitHub Copilot CLI', detail: '— → 1.0.63', backend: 'mise:npm', time: '2.4s', cmd: 'mise use --global npm:@github/copilot@latest' },
       { state: 'run',  name: 'Muse Code', detail: '1.4.10-R6427.1 → 1.4.12-R6501.0', backend: 'vendor', time: '3.2s…', cmd: 'MUSE_UPDATE_INTERVAL_SECONDS=0 muse --version' },
       { state: 'wait', name: 'Quotary', detail: '— → 0.1.0-dev', backend: 'source', time: 'queued', cmd: 'go -C ~/repos/quotary build -o ~/.local/bin/quotary ./cmd/quotary' }
     ];

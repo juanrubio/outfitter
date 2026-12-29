@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -245,6 +246,7 @@ func loadFromBytes(userTOML []byte, path string) (*Catalog, error) {
 	if err != nil {
 		return nil, err
 	}
+	doc.raw.Tools = withoutRetiredOverrides(doc.raw.Tools)
 	if err := mergeUserCatalog(cat, doc.raw); err != nil {
 		return nil, err
 	}
@@ -253,6 +255,20 @@ func loadFromBytes(userTOML []byte, path string) (*Catalog, error) {
 	}
 	cat.Meta = meta
 	return cat, nil
+}
+
+// retiredTools were built in once. An extend catalog may still hide or change
+// one, and without the built-in entry that override describes no tool.
+var retiredTools = []string{"gemini-cli", "mercadona-cli"}
+
+// withoutRetiredOverrides leaves out overrides of retired tools, so they can't
+// stop a user catalog from loading. A complete entry adds the tool again.
+func withoutRetiredOverrides(tools []map[string]any) []map[string]any {
+	return slices.DeleteFunc(slices.Clone(tools), func(tool map[string]any) bool {
+		id, _ := tool["id"].(string)
+		return slices.Contains(retiredTools, strings.TrimSpace(id)) &&
+			(tool["binary"] == nil || tool["backend"] == nil)
+	})
 }
 
 type document struct {

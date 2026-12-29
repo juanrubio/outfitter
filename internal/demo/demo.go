@@ -74,9 +74,6 @@ var stateSpecs = map[string]stateSpec{
 	"omp": {
 		latest: "19.3.0", provenance: domain.ProvenanceNone, detail: "Not installed",
 	},
-	"gemini-cli": {
-		latest: "0.43.0", provenance: domain.ProvenanceNone, detail: "Not installed",
-	},
 	"copilot-cli": {
 		latest: "1.0.63", provenance: domain.ProvenanceNone, detail: "Not installed",
 	},
@@ -102,11 +99,6 @@ var stateSpecs = map[string]stateSpec{
 		installed: "2026.9.6", latest: "2026.9.6", path: "~/.local/share/mise/shims/openclaw",
 		provenance: domain.ProvenanceMise,
 		detail:     "Managed by mise (npm:openclaw)",
-	},
-	"mercadona-cli": {
-		installed: "1.0.0", latest: "1.0.0", path: "~/.local/share/mise/shims/mercadona",
-		provenance: domain.ProvenanceMise,
-		detail:     "Managed by mise (npm:mercadona-cli)",
 	},
 	"openusage": {
 		latest: "0.26.1", provenance: domain.ProvenanceNone, detail: "Not installed",
@@ -311,8 +303,8 @@ func Load() (Snapshot, error) {
 		Catalog: cat,
 		States:  states,
 		Actions: map[string]domain.DesiredAction{
-			"gemini-cli": domain.ActionInstall,
-			"quotary":    domain.ActionInstall,
+			"copilot-cli": domain.ActionInstall,
+			"quotary":     domain.ActionInstall,
 		},
 		MiseInstalled:  true,
 		MiseVersion:    "2026.10.1",

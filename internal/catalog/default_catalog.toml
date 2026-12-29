@@ -38,8 +38,8 @@ name = "Full Desktop"
 short = "Desktop"
 description = "Complete workstation rig: all coding harnesses, AI TUIs, terminal tools, and browser/MCP utilities."
 tools = [
-  "claude-code", "codex", "muse", "antigravity-cli", "opencode", "pi", "omp", "gemini-cli", "copilot-cli",
-  "boardwalk", "trailmark", "quotary", "codexbar", "openclaw", "mercadona-cli", "openusage", "synth-city",
+  "claude-code", "codex", "muse", "antigravity-cli", "opencode", "pi", "omp", "copilot-cli",
+  "boardwalk", "trailmark", "quotary", "codexbar", "openclaw", "openusage", "synth-city",
   "tmux", "byobu", "hive", "herdr", "gh", "gh-dash", "lazygit", "fzf", "delta", "glow", "ripgrep", "fd", "jq", "btop",
   "zoxide", "eza", "bat", "dust", "broot", "tig", "htop", "porthole",
   "browser-use", "mcporter", "oracle", "summarize", "wacli", "twitter-cli", "hcloud", "aws-cli", "cloudflare-cf", "wrangler", "tailscale", "visidata",
@@ -52,7 +52,7 @@ short = "Server"
 description = "Tuned for Ubuntu home servers & Hetzner VPS agent workers (no desktop GUI or browser dependencies)."
 tools = [
   "claude-code", "codex", "muse", "antigravity-cli", "opencode", "omp",
-  "boardwalk", "trailmark", "openclaw", "mercadona-cli", "openusage", "synth-city",
+  "boardwalk", "trailmark", "openclaw", "openusage", "synth-city",
   "tmux", "byobu", "hive", "herdr", "gh", "gh-dash", "lazygit", "fzf", "delta", "ripgrep", "fd", "jq", "btop",
   "zoxide", "eza", "bat", "dust", "broot", "tig", "htop", "porthole",
   "wacli", "twitter-cli", "hcloud", "aws-cli", "cloudflare-cf", "wrangler", "tailscale", "visidata",
@@ -64,7 +64,7 @@ name = "Coding Harnesses Only"
 short = "Harnesses"
 description = "All coding harnesses, managed through vendor installers and mise."
 tools = [
-  "claude-code", "codex", "muse", "antigravity-cli", "opencode", "pi", "omp", "gemini-cli", "copilot-cli",
+  "claude-code", "codex", "muse", "antigravity-cli", "opencode", "pi", "omp", "copilot-cli",
 ]
 
 [[profiles]]
@@ -197,22 +197,6 @@ version_args = ["--version"]
 version_regex = '([0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)'
 
 [[tools]]
-id = "gemini-cli"
-name = "Gemini CLI"
-binary = "gemini"
-category = "harnesses"
-backend = "mise:npm"
-package = "@google/gemini-cli"
-sudo = false
-profiles = ["desktop", "harnesses"]
-description = "Google open-source Gemini terminal coding agent."
-install_cmd = "mise use --global npm:@google/gemini-cli@latest"
-update_cmd = "mise upgrade npm:@google/gemini-cli"
-remove_cmd = "mise unuse --global npm:@google/gemini-cli && mise prune --tools --yes npm:@google/gemini-cli"
-version_args = ["--version"]
-version_regex = '([0-9]+\.[0-9]+\.[0-9]+)'
-
-[[tools]]
 id = "copilot-cli"
 name = "GitHub Copilot CLI"
 binary = "copilot"
@@ -291,22 +275,6 @@ description = "Provider allowance and usage reader CLI used as the backend for Q
 install_cmd = "outfitter internal-install codexbar --version 0.77.0 --bundle-dir ~/.local/share/outfitter/codexbar"
 update_cmd = "outfitter internal-install codexbar --version latest --bundle-dir ~/.local/share/outfitter/codexbar"
 remove_cmd = "rm -rf ~/.local/share/outfitter/codexbar ~/.local/bin/codexbar"
-version_args = ["--version"]
-version_regex = '([0-9]+\.[0-9]+\.[0-9]+)'
-
-[[tools]]
-id = "mercadona-cli"
-name = "mercadona-cli"
-binary = "mercadona"
-category = "ai-tuis"
-backend = "mise:npm"
-package = "juanrubio/mercadona-cli"
-sudo = false
-profiles = ["desktop", "server"]
-description = "Agent-friendly CLI (--json) for Mercadona carts, orders, and checkout flows."
-install_cmd = "mise use --global npm:mercadona-cli@latest"
-update_cmd = "mise upgrade npm:mercadona-cli"
-remove_cmd = "mise unuse --global npm:juanrubio/mercadona-cli && mise prune --tools --yes npm:juanrubio/mercadona-cli"
 version_args = ["--version"]
 version_regex = '([0-9]+\.[0-9]+\.[0-9]+)'
 
