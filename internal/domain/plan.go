@@ -221,9 +221,10 @@ func (t Tool) UpdateCommand() string {
 }
 
 // RemoveCommand returns the configured remove command or a canonical command
-// derived from the tool's backend and package.
+// derived from the tool's backend and package. A mise tool is always removed
+// with the canonical one, so an older exported catalog can't show another.
 func (t Tool) RemoveCommand() string {
-	if t.RemoveCmd != "" {
+	if t.RemoveCmd != "" && t.Backend.Owner() != OwnerMise {
 		return t.RemoveCmd
 	}
 	return DefaultRemoveCommand(t)
@@ -303,6 +304,29 @@ func DefaultUpdateCommand(t Tool) string {
 	}
 }
 
+// MiseRemoveArgs returns the arguments of the mise commands that remove one of
+// the tool's entries. The plan shows them, and the adapter runs them.
+//
+// "mise unuse" often leaves the files, and they would still look installed, so
+// "mise prune" deletes them, unless another config needs them or they are
+// running. A runtime isn't pruned: that would also delete the user's other
+// versions of Node, with the packages that npm installed in them.
+func (t Tool) MiseRemoveArgs(spec string) [][]string {
+	args := [][]string{{"unuse", "--global", spec}}
+	if !t.Runtime {
+		args = append(args, []string{"prune", "--tools", "--yes", spec})
+	}
+	return args
+}
+
+func (t Tool) miseRemoveCommand(spec string) string {
+	var commands []string
+	for _, args := range t.MiseRemoveArgs(ShellQuotePath(spec)) {
+		commands = append(commands, "mise "+strings.Join(args, " "))
+	}
+	return strings.Join(commands, " && ")
+}
+
 // DefaultRemoveCommand synthesizes the canonical removal command for a
 // backend. Vendor installers are deliberately left to an explicit command.
 func DefaultRemoveCommand(t Tool) string {
@@ -312,7 +336,7 @@ func DefaultRemoveCommand(t Tool) string {
 		if spec == "" {
 			return ""
 		}
-		return "mise unuse --global " + spec
+		return t.miseRemoveCommand(spec)
 	case BackendUV:
 		if t.Package == "" {
 			return ""
@@ -486,6 +510,9 @@ func BuildActionPlan(
 			step.LegacySpec = state.LegacySpec
 			step.FromVersion = state.InstalledVersion
 			step.Command = tool.RemoveCommand()
+			if state.LegacySpec != "" {
+				step.Command = tool.miseRemoveCommand(state.LegacySpec) + " && " + step.Command
+			}
 			if !managed {
 				// The backend's remove command cannot uninstall what it
 				// never installed, so remove the copy itself.

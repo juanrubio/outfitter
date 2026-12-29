@@ -61,7 +61,7 @@ func TestInspectLocalAllBackends(t *testing.T) {
 	}`, "$HOME", home)
 
 	runner := &fakeRunner{respond: func(_ context.Context, name string, args ...string) ([]byte, error) {
-		if filepath.Base(name) == "mise" && len(args) == 3 && args[0] == "ls" {
+		if filepath.Base(name) == "mise" && len(args) == 3 && args[0] == "ls" && args[1] == "--installed" {
 			return []byte(miseJSON), nil
 		}
 		if name == "dpkg-query" && len(args) == 3 {
@@ -335,7 +335,7 @@ func TestInspectLocalUnmanagedSystemBinariesAreExternal(t *testing.T) {
 	home := t.TempDir()
 
 	runner := &fakeRunner{respond: func(_ context.Context, name string, args ...string) ([]byte, error) {
-		if filepath.Base(name) == "mise" && len(args) == 3 && args[0] == "ls" {
+		if filepath.Base(name) == "mise" && len(args) == 3 && args[0] == "ls" && args[1] == "--installed" {
 			return []byte(`{}`), nil
 		}
 		if name == "dpkg-query" {
@@ -399,7 +399,7 @@ func TestInspectLocalShadowedManagedInstalls(t *testing.T) {
 	}`, "$HOME", home)
 
 	runner := &fakeRunner{respond: func(_ context.Context, name string, args ...string) ([]byte, error) {
-		if filepath.Base(name) == "mise" && len(args) == 3 && args[0] == "ls" {
+		if filepath.Base(name) == "mise" && len(args) == 3 && args[0] == "ls" && args[1] == "--installed" {
 			return []byte(miseJSON), nil
 		}
 		if name == "dpkg-query" && len(args) == 3 {
@@ -538,7 +538,7 @@ func TestInspectLocalCodexBarSidecarVersion(t *testing.T) {
 	symlinkOrFatal(t, bundleBinary, linkPath)
 
 	runner := &fakeRunner{respond: func(_ context.Context, name string, args ...string) ([]byte, error) {
-		if filepath.Base(name) == "mise" && len(args) == 3 && args[0] == "ls" {
+		if filepath.Base(name) == "mise" && len(args) == 3 && args[0] == "ls" && args[1] == "--installed" {
 			return []byte(`{}`), nil
 		}
 		if filepath.Base(name) == "codexbar" || name == linkPath {
@@ -565,7 +565,7 @@ func TestInspectLocalCodexBarSidecarVersion(t *testing.T) {
 func TestInspectLocalMiseSliceFormat(t *testing.T) {
 	t.Parallel()
 	runner := &fakeRunner{respond: func(_ context.Context, name string, args ...string) ([]byte, error) {
-		if filepath.Base(name) == "mise" && len(args) == 3 {
+		if filepath.Base(name) == "mise" && len(args) == 3 && args[1] == "--installed" {
 			return []byte(`[{"name":"npm:foo","version":"v1.2.3","install_path":"/mise/installs/foo"}]`), nil
 		}
 		return nil, errors.New("unexpected command")

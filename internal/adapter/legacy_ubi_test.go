@@ -28,7 +28,9 @@ func TestMiseCommandsMigrateLegacyUbi(t *testing.T) {
 			step: domain.PlanStep{Tool: tool, Action: domain.ActionRemove, LegacySpec: "ubi:mdipanjan/hive"},
 			want: []string{
 				"mise unuse --global ubi:mdipanjan/hive",
+				"mise prune --tools --yes ubi:mdipanjan/hive",
 				"mise unuse --global github:mdipanjan/hive",
+				"mise prune --tools --yes github:mdipanjan/hive",
 			},
 		},
 	}

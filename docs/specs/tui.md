@@ -60,7 +60,7 @@ At `100` columns or wider, the interface uses a split master-detail view:
   ▼ 2 · AI TUIS & PERSONAL TOOLS (4/6 installed · 1 update) │  COMMANDS FOR THIS TOOL
     [✓] Boardwalk            0.4.2             mise:ubi     │  Install        mise use --global npm:@openai/codex@latest
     [↑] Trailmark            0.3.0   → 0.3.1   mise:ubi     │  Update         mise upgrade npm:@openai/codex
-    [+] Quotary              — → 0.1.0-dev     source       │  Uninstall      mise unuse --global npm:@openai/codex
+    [+] Quotary              — → 0.1.0-dev     source       │  Uninstall      mise unuse --global npm:@openai/codex && …
     [ ] CodexBar CLI         — (0.77.0)        vendor       │
     [✓] OpenClaw             2026.9.6          mise:npm     │  ──────────────────────────────────────────────────────
     [✓] mercadona-cli        1.0.0             mise:npm     │  PENDING ACTION PLAN (6 actions ready)
@@ -141,7 +141,7 @@ Pressing `a` opens the **Plan & Apply** confirmation screen before any command r
   2. **System Packages (`apt`)** — badged `[sudo]` if any `apt` package is queued, noting that Outfitter will verify `sudo` credentials once before starting.
   3. **Installations (`+`)** — shows tool, target version, backend, and exact shell command.
   4. **Updates (`↑`)** — shows tool, `old → new` version diff, backend, and exact shell command.
-  5. **Removals (`-`)** — highlighted in rose with confirmation warning.
+  5. **Removals (`-`)** — highlighted in rose, with the exact shell command. A command that is too long for the row moves below it and wraps, so nothing that deletes files is cut off.
 - **`Enter` / `y`:** Starts execution and transitions to the **Live Execution Progress** view.
 - **`Esc` / `n`:** Returns to the catalog without running anything.
 - **`s`:** Toggles removing stray binaries (unmanaged copies left behind by migrating updates) after applying — off by default, per plan. Only strays of steps that succeed are removed, and only if their owner allows it (same rule as in section 4.7); the others are listed with their owner.

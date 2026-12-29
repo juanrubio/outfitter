@@ -65,7 +65,7 @@ func (a *Adapter) miseCommands(step domain.PlanStep) ([]CommandSpec, error) {
 	}
 
 	if step.LegacySpec != "" && step.Action == domain.ActionRemove {
-		specs = append(specs, miseSpecCommand(mise, "unuse", "--global", step.LegacySpec))
+		specs = append(specs, miseRemoveCommands(mise, step.Tool, step.LegacySpec)...)
 	}
 
 	switch step.Action {
@@ -88,7 +88,7 @@ func (a *Adapter) miseCommands(step domain.PlanStep) ([]CommandSpec, error) {
 			specs = append(specs, miseSpecCommand(mise, "upgrade", spec))
 		}
 	case domain.ActionRemove:
-		specs = append(specs, miseSpecCommand(mise, "unuse", "--global", spec))
+		specs = append(specs, miseRemoveCommands(mise, step.Tool, spec)...)
 	default:
 		return nil, fmt.Errorf("tool %q: unsupported action %q", step.Tool.ID, step.Action)
 	}
@@ -109,6 +109,14 @@ func (a *Adapter) resolveMise() string {
 		}
 	}
 	return "mise"
+}
+
+func miseRemoveCommands(mise string, tool domain.Tool, spec string) []CommandSpec {
+	var specs []CommandSpec
+	for _, args := range tool.MiseRemoveArgs(spec) {
+		specs = append(specs, miseSpecCommand(mise, args...))
+	}
+	return specs
 }
 
 func miseSpecCommand(program string, args ...string) CommandSpec {

@@ -436,8 +436,19 @@ func (m *Model) appendPlanSection(
 		if step.Command == "" {
 			command = ""
 		}
-		row += truncateDisplay(command, maxInt(innerWidth-displayWidth(row)-2, 0))
+		room := maxInt(innerWidth-displayWidth(row)-2, 0)
+		var below []string
+		if step.Action == domain.ActionRemove && displayWidth(command) > room {
+			// The user confirms a deletion here, so show all of it.
+			width := innerWidth - 6
+			below = wrapText(splitLongWords(strings.TrimSpace(command), width), width)
+			command = ""
+		}
+		row += truncateDisplay(command, room)
 		content = append(content, []span{{text: truncateDisplay(row, innerWidth), token: token}})
+		for _, line := range below {
+			content = append(content, []span{{text: "    " + line, token: token}})
+		}
 		if step.Blocked != "" {
 			content = append(content,
 				[]span{{text: truncateDisplay("⚠ cannot "+string(step.Action)+": "+step.Blocked, innerWidth), token: "error"}})

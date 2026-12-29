@@ -224,21 +224,21 @@ func TestDefaultCommands(t *testing.T) {
 			tool:    domain.Tool{Backend: domain.BackendMiseAqua, Package: "jesseduffield/lazygit", Binary: "lazygit"},
 			install: "mise use --global aqua:jesseduffield/lazygit@latest",
 			update:  "mise upgrade aqua:jesseduffield/lazygit",
-			remove:  "mise unuse --global aqua:jesseduffield/lazygit",
+			remove:  "mise unuse --global aqua:jesseduffield/lazygit && mise prune --tools --yes aqua:jesseduffield/lazygit",
 		},
 		{
 			name:    "ubi already prefixed",
 			tool:    domain.Tool{Backend: domain.BackendMiseUbi, Package: "ubi:juanrubio/boardwalk", Binary: "boardwalk"},
 			install: "mise use --global ubi:juanrubio/boardwalk@latest",
 			update:  "mise upgrade ubi:juanrubio/boardwalk",
-			remove:  "mise unuse --global ubi:juanrubio/boardwalk",
+			remove:  "mise unuse --global ubi:juanrubio/boardwalk && mise prune --tools --yes ubi:juanrubio/boardwalk",
 		},
 		{
 			name:    "npm",
 			tool:    domain.Tool{Backend: domain.BackendMiseNPM, Package: "@openai/codex", Binary: "codex"},
 			install: "mise use --global npm:@openai/codex@latest",
 			update:  "mise upgrade npm:@openai/codex",
-			remove:  "mise unuse --global npm:@openai/codex",
+			remove:  "mise unuse --global npm:@openai/codex && mise prune --tools --yes npm:@openai/codex",
 		},
 		{
 			name:    "uv",
@@ -312,6 +312,28 @@ func TestExplicitCommandsWin(t *testing.T) {
 	}
 	if got := tool.CommandFor(domain.ActionNone); got != "" {
 		t.Fatalf("none command = %q", got)
+	}
+}
+
+// TestMiseRemoveShowsWhatRuns covers catalogs exported by older versions: their
+// remove_cmd lacks the second command, and the adapter runs both anyway.
+func TestMiseRemoveShowsWhatRuns(t *testing.T) {
+	tool := domain.Tool{
+		Backend: domain.BackendMiseGitHub, Package: "owner/synth[bin=synth]", Binary: "synth",
+		RemoveCmd: "mise unuse --global 'github:owner/synth[bin=synth]'",
+	}
+	want := "mise unuse --global 'github:owner/synth[bin=synth]' && mise prune --tools --yes 'github:owner/synth[bin=synth]'"
+	if got := tool.RemoveCommand(); got != want {
+		t.Fatalf("remove command = %q, want %q", got, want)
+	}
+}
+
+// TestRuntimeRemoveKeepsOtherVersions guards versions of Node that the user
+// installed for something else, with the packages that npm put in them.
+func TestRuntimeRemoveKeepsOtherVersions(t *testing.T) {
+	node := domain.Tool{ID: "node", Binary: "node", Backend: domain.BackendMiseGitHub, Package: "node", Runtime: true}
+	if got, want := node.RemoveCommand(), "mise unuse --global node"; got != want {
+		t.Fatalf("remove command = %q, want %q", got, want)
 	}
 }
 
@@ -604,7 +626,7 @@ func TestBuildActionPlanRemoveUnmanaged(t *testing.T) {
 				InstalledVersion: "0.163.0", Provenance: domain.ProvenanceMise,
 				BinaryPath: "/home/u/.local/share/mise/shims/codex",
 			},
-			wantCommand: "mise unuse --global npm:@openai/codex",
+			wantCommand: "mise unuse --global npm:@openai/codex && mise prune --tools --yes npm:@openai/codex",
 		},
 	}
 

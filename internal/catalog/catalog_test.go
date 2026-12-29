@@ -80,6 +80,9 @@ func TestLoadDefault(t *testing.T) {
 		if tool.InstallCmd == "" || tool.UpdateCmd == "" || tool.RemoveCmd == "" {
 			t.Errorf("tool %q has an empty command", tool.ID)
 		}
+		if tool.RemoveCmd != tool.RemoveCommand() {
+			t.Errorf("tool %q: remove_cmd is %q, but Outfitter runs %q", tool.ID, tool.RemoveCmd, tool.RemoveCommand())
+		}
 		if len(tool.Profiles) == 0 && !tool.Runtime {
 			t.Errorf("tool %q has no profiles", tool.ID)
 		}
@@ -309,7 +312,7 @@ tools = ["tmux", "gh", "claude-code", "codex", "openclaw", "boardwalk", "ripgrep
 	if ttyd.UpdateCmd != "mise upgrade github:tsl0922/ttyd" {
 		t.Fatalf("ttyd update command = %q", ttyd.UpdateCmd)
 	}
-	if ttyd.RemoveCmd != "mise unuse --global github:tsl0922/ttyd" {
+	if ttyd.RemoveCmd != "mise unuse --global github:tsl0922/ttyd && mise prune --tools --yes github:tsl0922/ttyd" {
 		t.Fatalf("ttyd remove command = %q", ttyd.RemoveCmd)
 	}
 	if len(ttyd.VersionArgs) != 1 || ttyd.VersionArgs[0] != "--version" {
