@@ -30,7 +30,7 @@ The **Right-Hand Inspector Pane** (on wide terminals `>= 100` columns, or `Enter
 - Full description, category, and upstream repository/package link.
 - Exact installation state, binary path on disk (`~/.local/bin/boardwalk`), provenance (`Managed by mise` vs. `External PATH binary`),installed version, and latest upstream release.
 - Which preset profiles include this tool (`Desktop`, `Headless Server`, `Minimal`).
-- **Exact shell command(s)** Outfitter will run to install, update, or remove this tool.
+- **Exact shell command(s)** Outfitter will run to install, update, or remove this tool. A long command wraps. In a small pane it takes the place of blank rows first and then of the last details, and it ends in `…` if it still doesn't fit.
 
 ---
 

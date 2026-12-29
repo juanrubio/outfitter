@@ -957,6 +957,74 @@ func TestProgramEnvDowngradesKittyTerm(t *testing.T) {
 	}
 }
 
+// TestInspectorShowsWholeCommands covers commands longer than the pane is wide.
+func TestInspectorShowsWholeCommands(t *testing.T) {
+	t.Setenv("NO_COLOR", "")
+	styling := regexp.MustCompile(`\x1b\[[0-9;:]*m`)
+	spaces := regexp.MustCompile(`[\s│]`)
+	for _, size := range []struct{ width, height int }{{80, 24}, {100, 24}, {120, 30}, {160, 48}} {
+		m, err := NewModel(Options{Demo: true, Width: size.width, Height: size.height})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if size.width < 100 {
+			m.view = "detail"
+		}
+		for _, tool := range m.catalog.Tools {
+			for _, action := range []domain.DesiredAction{domain.ActionInstall, domain.ActionRemove} {
+				m.selected = tool.ID
+				m.actions = map[string]domain.DesiredAction{tool.ID: action}
+				content := m.View().Content
+				assertScreen(t, content, size.width, size.height)
+
+				// The pane is on the right, from the title to the box's end.
+				var pane strings.Builder
+				for _, line := range strings.Split(styling.ReplaceAllString(content, ""), "\n") {
+					if strings.Contains(line, "╰") {
+						break
+					}
+					if index := strings.Index(line, "│"); index >= 0 {
+						pane.WriteString(line[index:])
+					}
+				}
+				label, command := toolCommand(tool, m.states[tool.ID], action)
+				_, shown, found := strings.Cut(spaces.ReplaceAllString(pane.String(), ""), spaces.ReplaceAllString(label, "")+"$")
+				command = spaces.ReplaceAllString(command, "")
+				name := fmt.Sprintf("%dx%d %s %s", size.width, size.height, action, tool.ID)
+				if !found || !strings.Contains(spaces.ReplaceAllString(pane.String(), ""), spaces.ReplaceAllString(tool.Name, "")) {
+					t.Fatalf("%s: no command or name in the pane:\n%s", name, content)
+				}
+				if start, cut := strings.CutSuffix(shown, "…"); cut {
+					// Only the longest one is allowed to be too much for a small pane.
+					if !strings.HasPrefix(command, start) || len(command) < 150 {
+						t.Errorf("%s: cut to %q", name, start)
+					}
+				} else if shown != command {
+					t.Errorf("%s: shows %q, want %q", name, shown, command)
+				}
+			}
+		}
+	}
+}
+
+// TestInspectorKeepsDetailsBesideCommands covers the rows that make room for a
+// long command: blank ones first.
+func TestInspectorKeepsDetailsBesideCommands(t *testing.T) {
+	t.Setenv("NO_COLOR", "")
+	m, err := NewModel(Options{Demo: true, Width: 120, Height: 30})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.selected = "openusage"
+	m.actions = map[string]domain.DesiredAction{"openusage": domain.ActionRemove}
+	screen := m.View().Content
+	for _, want := range []string{"State ", "Installed ", "Latest ", "Binary path", "Package ", "Provenance", "Profiles ", "UNINSTALL CMD"} {
+		if !strings.Contains(screen, want) {
+			t.Errorf("the pane lacks %q", want)
+		}
+	}
+}
+
 func TestInspectorWarnsAboutShadowedInstall(t *testing.T) {
 	t.Setenv("NO_COLOR", "")
 	m, err := NewModel(Options{Demo: true, Width: 120, Height: 40})

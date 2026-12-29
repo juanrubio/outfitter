@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"charm.land/lipgloss/v2"
@@ -611,35 +612,41 @@ func (m *Model) inspectorBox(tool domain.Tool, width, height int) []string {
 		}
 	}
 
-	commandLabel, commandText := toolCommand(tool, state, action)
-
-	reserve := 0
+	var command [][]span
 	if innerHeight >= 6 {
-		reserve = 3
+		// Keep the name, two more details, and the label.
+		command = m.commandRows(tool, innerWidth, innerHeight-4)
 	}
-	maxContent := innerHeight - reserve
-	if maxContent < 0 {
-		maxContent = 0
+	if len(content)+1+len(command) > innerHeight {
+		// Blank rows go before details do.
+		content = slices.DeleteFunc(content, func(row []span) bool { return row == nil })
 	}
-	if len(content) > maxContent {
-		content = content[:maxContent]
-	}
-	for len(content) < maxContent {
-		content = append(content, nil)
-	}
-	if reserve > 0 {
-		content = append(content, nil,
-			[]span{{text: strings.ToUpper(commandLabel), token: "muted", bold: true}},
-			[]span{{text: "$ " + commandText, token: "accent"}},
-		)
-	}
+	rows := make([][]span, innerHeight)
+	copy(rows[:innerHeight-len(command)], content)
+	copy(rows[innerHeight-len(command):], command)
 
 	lines := []string{top}
-	for _, spans := range content {
+	for _, spans := range rows {
 		lines = append(lines, m.boxContentLine(spans, width))
 	}
 	lines = append(lines, m.boxBottom(width))
 	return lines
+}
+
+// commandRows returns the label and the wrapped command of a tool. A command that
+// needs more than maxLines ends in "…".
+func (m *Model) commandRows(tool domain.Tool, width, maxLines int) [][]span {
+	label, command := toolCommand(tool, m.states[tool.ID], m.actions[tool.ID])
+	lines := wrapText(splitLongWords("$ "+command, width), width)
+	if len(lines) > maxLines {
+		lines = lines[:maxLines]
+		lines[maxLines-1] = truncateDisplay(lines[maxLines-1], width-2) + " …"
+	}
+	rows := [][]span{{{text: label, token: "muted", bold: true}}}
+	for _, line := range lines {
+		rows = append(rows, []span{{text: line, token: "accent"}})
+	}
+	return rows
 }
 
 func (m *Model) planBox(width, height int) []string {
