@@ -390,6 +390,13 @@ func (i *Inspector) binaryVersion(ctx context.Context, tool domain.Tool, binaryP
 	if len(args) == 0 {
 		args = []string{"--version"}
 	}
+	if out, err := i.Runner.Output(ctx, binaryPath, args...); err == nil {
+		if version := extractVersion(string(out), tool.VersionRegex); version != "" {
+			return version
+		}
+	}
+	// Some programs print their version on stderr. Look there only now, because
+	// a warning can name another version.
 	out, err := i.Runner.Run(ctx, binaryPath, args...)
 	// Some programs print their version and still fail, so an error alone does
 	// not rule the output out.

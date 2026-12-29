@@ -68,14 +68,20 @@ func TestWarningsOnStderr(t *testing.T) {
 		}
 	})
 
-	t.Run("a program that prints its version there", func(t *testing.T) {
-		program := filepath.Join(home, "program")
-		writeTestFile(t, program, "#!/bin/sh\necho 'program 2.3.4' >&2\n", 0o755)
-		tool := testTool("program", "program", domain.BackendMiseGitHub, "owner/program")
-		if got := inspector.withDefaults().binaryVersion(t.Context(), tool, program); got != "2.3.4" {
-			t.Errorf("version = %q, want 2.3.4", got)
-		}
-	})
+	for name, script := range map[string]string{
+		"a program that prints its version there":  "echo 'program 2.3.4' >&2",
+		"a warning that names another version":     "echo 'warning: made for 1.0.0' >&2; echo 'program 2.3.4'",
+		"a program that prints its version, fails": "echo 'program 2.3.4'; exit 1",
+	} {
+		t.Run(name, func(t *testing.T) {
+			program := filepath.Join(home, "program")
+			writeTestFile(t, program, "#!/bin/sh\n"+script+"\n", 0o755)
+			tool := testTool("program", "program", domain.BackendMiseGitHub, "owner/program")
+			if got := inspector.withDefaults().binaryVersion(t.Context(), tool, program); got != "2.3.4" {
+				t.Errorf("version = %q, want 2.3.4", got)
+			}
+		})
+	}
 }
 
 // A notice must never be sent to GitHub as the token.
