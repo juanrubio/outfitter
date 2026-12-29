@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -253,7 +254,7 @@ func isMiseManagedPath(path string) bool {
 }
 
 func supportedSelfPlatform(goos, goarch string) bool {
-	return (goos == "linux" || goos == "darwin") && (goarch == "amd64" || goarch == "arm64")
+	return slices.Contains(ReleasePlatforms, Platform{goos, goarch})
 }
 
 func directoryWritable(dir string) bool {

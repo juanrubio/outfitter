@@ -5,7 +5,6 @@ package main
 import (
 	"bytes"
 	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -23,15 +22,7 @@ import (
 
 const versionVariable = "github.com/juanrubio/outfitter/internal/cli.Version"
 
-var (
-	versionPattern = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
-	platforms      = []struct{ goos, goarch string }{
-		{"linux", "amd64"},
-		{"linux", "arm64"},
-		{"darwin", "amd64"},
-		{"darwin", "arm64"},
-	}
-)
+var versionPattern = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
 
 // release is one release attempt. The functions are injectable so tests never
 // build, tag, or publish anything.
@@ -266,10 +257,10 @@ func (r *release) buildAssets(commit string) (err error) {
 		return err
 	}
 	var sums strings.Builder
-	for _, platform := range platforms {
-		name := engine.ReleaseAssetName(r.version, platform.goos, platform.goarch)
+	for _, platform := range engine.ReleasePlatforms {
+		name := engine.ReleaseAssetName(r.version, platform.GOOS, platform.GOARCH)
 		r.step("Building %s", name)
-		env := append(slices.Clone(goSettings), "CGO_ENABLED=0", "GOOS="+platform.goos, "GOARCH="+platform.goarch)
+		env := append(slices.Clone(goSettings), "CGO_ENABLED=0", "GOOS="+platform.GOOS, "GOARCH="+platform.GOARCH)
 		path := filepath.Join(dist, name)
 		if err := r.run(source, env, "go", "build", "-trimpath",
 			"-ldflags", "-s -w -X "+versionVariable+"="+r.version, "-o", path, "./cmd/outfitter"); err != nil {
@@ -327,8 +318,8 @@ func (r *release) verifyPublished() error {
 	if !bytes.Equal(built, sums) {
 		return fmt.Errorf("%s is not the file that was built", engine.ReleaseChecksumsName)
 	}
-	for _, platform := range platforms {
-		name := engine.ReleaseAssetName(r.version, platform.goos, platform.goarch)
+	for _, platform := range engine.ReleasePlatforms {
+		name := engine.ReleaseAssetName(r.version, platform.GOOS, platform.GOARCH)
 		want, err := engine.ReleaseChecksum(sums, name)
 		if err != nil {
 			return err
@@ -345,9 +336,9 @@ func (r *release) verifyPublished() error {
 }
 
 func (r *release) assetPaths() []string {
-	paths := make([]string, 0, len(platforms)+1)
-	for _, platform := range platforms {
-		paths = append(paths, filepath.Join(r.dist, engine.ReleaseAssetName(r.version, platform.goos, platform.goarch)))
+	paths := make([]string, 0, len(engine.ReleasePlatforms)+1)
+	for _, platform := range engine.ReleasePlatforms {
+		paths = append(paths, filepath.Join(r.dist, engine.ReleaseAssetName(r.version, platform.GOOS, platform.GOARCH)))
 	}
 	return append(paths, filepath.Join(r.dist, engine.ReleaseChecksumsName))
 }
@@ -357,16 +348,11 @@ func (r *release) step(format string, args ...any) {
 }
 
 func fileDigest(path string) (string, error) {
-	file, err := os.Open(path)
+	data, err := os.ReadFile(path)
 	if err != nil {
 		return "", err
 	}
-	defer func() { _ = file.Close() }()
-	hash := sha256.New()
-	if _, err := io.Copy(hash, file); err != nil {
-		return "", fmt.Errorf("read %s: %w", path, err)
-	}
-	return hex.EncodeToString(hash.Sum(nil)), nil
+	return fmt.Sprintf("%x", sha256.Sum256(data)), nil
 }
 
 func runCommand(dir string, env []string, name string, args ...string) error {
