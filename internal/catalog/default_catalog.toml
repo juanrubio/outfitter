@@ -62,7 +62,7 @@ tools = [
 id = "harnesses"
 name = "Coding Harnesses Only"
 short = "Harnesses"
-description = "All 9 coding harnesses, managed through vendor installers and mise."
+description = "All coding harnesses, managed through vendor installers and mise."
 tools = [
   "claude-code", "codex", "muse", "antigravity-cli", "opencode", "pi", "omp", "gemini-cli", "copilot-cli",
 ]

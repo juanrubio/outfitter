@@ -43,7 +43,7 @@ Inside the TUI, everything is keyboard-driven and the footer always shows the ke
 | Key | What it does |
 |---|---|
 | `↑↓` or `j` / `k` | Move between tools |
-| `1` – `5` | Jump to a category (`All`, `Coding Harnesses`, `AI TUIs`, `Terminal & Shell`, `CLI Utilities`) |
+| `1` – `5` | Jump to a category (`Coding Harnesses`, `AI TUIs & Personal Tools`, `Terminal & Session Management`, `Agent & CLI Utilities`, `Runtimes`) |
 | `Tab` / `Shift+Tab` | Switch focus between the tool list, category bar, and detail pane |
 | `[` / `]` | Cycle preset profiles (`Full Desktop`, `Headless Server / VPS`, `Coding Harnesses Only`, `Minimal Core`) |
 | `Space` | Toggle action for the selected tool (`[+] Install`, `[↑] Update`, `[-] Remove`, or clear) |

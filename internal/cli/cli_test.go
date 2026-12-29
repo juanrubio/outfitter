@@ -123,7 +123,7 @@ func requireExit(t *testing.T, err error, want int) {
 }
 
 func TestStatusHumanAndJSON(t *testing.T) {
-	deps, _ := testDeps(t)
+	deps, cat := testDeps(t)
 	out, err := runCLI(t, deps, "status")
 	if err != nil {
 		t.Fatal(err)
@@ -142,8 +142,8 @@ func TestStatusHumanAndJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &entries); err != nil {
 		t.Fatalf("status --json is not valid JSON: %v\n%s", err, out)
 	}
-	if len(entries) != 53 {
-		t.Fatalf("status entries = %d, want 53", len(entries))
+	if len(entries) != len(cat.Tools) {
+		t.Fatalf("status entries = %d, want %d", len(entries), len(cat.Tools))
 	}
 	found := false
 	for _, entry := range entries {
@@ -195,7 +195,7 @@ func TestStatusMergesCachedUpstreamVersions(t *testing.T) {
 }
 
 func TestCheckHumanJSONAndCache(t *testing.T) {
-	deps, _ := testDeps(t)
+	deps, cat := testDeps(t)
 	out, err := runCLI(t, deps, "check")
 	if err != nil {
 		t.Fatal(err)
@@ -224,8 +224,8 @@ func TestCheckHumanJSONAndCache(t *testing.T) {
 	if payload.OutdatedCount != 1 || len(payload.Updates) != 1 || payload.Updates[0] != "codex" {
 		t.Fatalf("unexpected check payload: %+v", payload)
 	}
-	if len(payload.Tools) != 53 {
-		t.Fatalf("check tools = %d, want 53", len(payload.Tools))
+	if len(payload.Tools) != len(cat.Tools) {
+		t.Fatalf("check tools = %d, want %d", len(payload.Tools), len(cat.Tools))
 	}
 }
 
@@ -910,7 +910,7 @@ func TestRemoveFailureExitCode(t *testing.T) {
 }
 
 func TestCatalogExportParses(t *testing.T) {
-	deps, _ := testDeps(t)
+	deps, cat := testDeps(t)
 	out, err := runCLI(t, deps, "catalog", "export")
 	if err != nil {
 		t.Fatal(err)
@@ -919,7 +919,7 @@ func TestCatalogExportParses(t *testing.T) {
 	if err != nil {
 		t.Fatalf("exported catalog does not parse: %v\n%s", err, out)
 	}
-	if len(parsed.Tools) != 53 || len(parsed.Profiles) != 4 {
+	if len(parsed.Tools) != len(cat.Tools) || len(parsed.Profiles) != len(cat.Profiles) {
 		t.Fatalf("exported catalog has %d tools and %d profiles", len(parsed.Tools), len(parsed.Profiles))
 	}
 }

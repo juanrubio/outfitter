@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -104,7 +105,7 @@ func TestCatalogNoticesAndLabels(t *testing.T) {
 		t.Fatalf("built-in label = %q, want empty", got)
 	}
 	pressKey(m, 'c', "c")
-	if !strings.Contains(m.notice, "built-in") || !strings.Contains(m.notice, "53 tools") {
+	if !strings.Contains(m.notice, "built-in") || !strings.Contains(m.notice, fmt.Sprintf("(%d tools", len(defaults.Tools))) {
 		t.Fatalf("built-in notice = %q", m.notice)
 	}
 
@@ -173,7 +174,11 @@ func TestIgnoreUserCatalogOption(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(m.catalog.Tools) != 53 || m.catalog.Meta.Source != catalog.SourceEmbedded {
+	defaults, err := catalog.LoadDefault()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(m.catalog.Tools) != len(defaults.Tools) || m.catalog.Meta.Source != catalog.SourceEmbedded {
 		t.Fatalf("ignored catalog tools=%d source=%q", len(m.catalog.Tools), m.catalog.Meta.Source)
 	}
 	if _, err := NewModel(Options{

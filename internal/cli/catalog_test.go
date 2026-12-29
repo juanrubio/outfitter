@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -56,7 +57,7 @@ func runShowJSON(t *testing.T, deps Deps, args ...string) catalogReport {
 }
 
 func TestCatalogInitSeeded(t *testing.T) {
-	deps, _ := testDeps(t)
+	deps, cat := testDeps(t)
 	out, err := runCLI(t, deps, "catalog", "init")
 	if err != nil {
 		t.Fatal(err)
@@ -75,8 +76,8 @@ func TestCatalogInitSeeded(t *testing.T) {
 		t.Fatalf("seeded catalog lacks replace header:\n%s", content[:200])
 	}
 	report := runShowJSON(t, deps, "catalog", "show", "--json")
-	if report.Mode != "replace" || report.ToolCount != 53 || report.CategoryCount != 5 ||
-		report.ProfileCount != 4 || report.UsesBuiltin || report.Path != path {
+	if report.Mode != "replace" || report.ToolCount != len(cat.Tools) || report.CategoryCount != len(cat.Categories) ||
+		report.ProfileCount != len(cat.Profiles) || report.UsesBuiltin || report.Path != path {
 		t.Fatalf("show report = %+v", report)
 	}
 	out, err = runCLI(t, deps, "catalog", "validate")
@@ -89,7 +90,7 @@ func TestCatalogInitSeeded(t *testing.T) {
 }
 
 func TestCatalogInitExtendAndBlank(t *testing.T) {
-	deps, _ := testDeps(t)
+	deps, cat := testDeps(t)
 	extendPath := filepath.Join(deps.HomeDir, "nested", "extend.toml")
 	out, err := runCLI(t, deps, "catalog", "init", "--extend", "--output", extendPath)
 	if err != nil {
@@ -106,7 +107,7 @@ func TestCatalogInitExtendAndBlank(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &validateReport); err != nil {
 		t.Fatal(err)
 	}
-	if !validateReport.Valid || validateReport.Mode != "extend" || validateReport.ToolCount != 53 {
+	if !validateReport.Valid || validateReport.Mode != "extend" || validateReport.ToolCount != len(cat.Tools) {
 		t.Fatalf("validate report = %+v", validateReport)
 	}
 
@@ -169,10 +170,10 @@ func TestCatalogInitRefusalAndForceBackup(t *testing.T) {
 }
 
 func TestCatalogShowBuiltinExtendReplace(t *testing.T) {
-	deps, _ := testDeps(t)
+	deps, cat := testDeps(t)
 
 	report := runShowJSON(t, deps, "catalog", "show", "--json")
-	if report.Origin != "embedded" || !report.UsesBuiltin || report.ToolCount != 53 ||
+	if report.Origin != "embedded" || !report.UsesBuiltin || report.ToolCount != len(cat.Tools) ||
 		report.SchemaVersion != 1 || report.Path != "" {
 		t.Fatalf("built-in report = %+v", report)
 	}
@@ -180,7 +181,7 @@ func TestCatalogShowBuiltinExtendReplace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Name: Built-in catalog", "Mode: built-in", "Tools: 53"} {
+	for _, want := range []string{"Name: Built-in catalog", "Mode: built-in", fmt.Sprintf("Tools: %d\n", len(cat.Tools))} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("show output missing %q:\n%s", want, out)
 		}
@@ -189,7 +190,7 @@ func TestCatalogShowBuiltinExtendReplace(t *testing.T) {
 	path := writeUserCatalog(t, deps, "[[tools]]\nid = \"btop\"\ndisabled = true\n")
 	report = runShowJSON(t, deps, "catalog", "show", "--json")
 	if report.Mode != "extend" || report.Origin != "user" || !report.UsesBuiltin ||
-		report.ToolCount != 52 || report.Path != path {
+		report.ToolCount != len(cat.Tools)-1 || report.Path != path {
 		t.Fatalf("extend report = %+v", report)
 	}
 
@@ -211,7 +212,7 @@ func TestCatalogShowIgnoresDemo(t *testing.T) {
 }
 
 func TestCatalogValidatePrecedenceAndFailures(t *testing.T) {
-	deps, _ := testDeps(t)
+	deps, cat := testDeps(t)
 
 	// No user file: validates the built-in effective catalog.
 	out, err := runCLI(t, deps, "catalog", "validate", "--json")
@@ -222,7 +223,7 @@ func TestCatalogValidatePrecedenceAndFailures(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &report); err != nil {
 		t.Fatal(err)
 	}
-	if !report.Valid || report.Origin != "embedded" || report.ToolCount != 53 {
+	if !report.Valid || report.Origin != "embedded" || report.ToolCount != len(cat.Tools) {
 		t.Fatalf("built-in validate report = %+v", report)
 	}
 
@@ -261,7 +262,7 @@ func TestCatalogValidatePrecedenceAndFailures(t *testing.T) {
 }
 
 func TestIgnoreUserCatalogAndConflicts(t *testing.T) {
-	deps, _ := testDeps(t)
+	deps, cat := testDeps(t)
 	writeUserCatalog(t, deps, "[catalog\n")
 
 	_, err := runCLI(t, deps, "status")
@@ -276,8 +277,8 @@ func TestIgnoreUserCatalogAndConflicts(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &entries); err != nil {
 		t.Fatal(err)
 	}
-	if len(entries) != 53 {
-		t.Fatalf("entries = %d, want 53 built-ins", len(entries))
+	if len(entries) != len(cat.Tools) {
+		t.Fatalf("entries = %d, want %d built-ins", len(entries), len(cat.Tools))
 	}
 
 	writeUserCatalog(t, deps, cliMinimalReplace)
@@ -298,8 +299,8 @@ func TestIgnoreUserCatalogAndConflicts(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &entries); err != nil {
 		t.Fatal(err)
 	}
-	if len(entries) != 53 {
-		t.Fatalf("ignored replace entries = %d", len(entries))
+	if len(entries) != len(cat.Tools) {
+		t.Fatalf("ignored replace entries = %d, want %d", len(entries), len(cat.Tools))
 	}
 
 	// --catalog + --ignore-user-catalog is a usage error everywhere.

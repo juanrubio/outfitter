@@ -180,8 +180,8 @@ Whether a copy can be removed depends on its owner ([product.md, section 3.4](pr
 | Key | Context | Action |
 | :--- | :--- | :--- |
 | `↑` / `↓` or `j` / `k` | Catalog list | Move selection between tools |
-| `1` / `2` / `3` / `4` | Catalog list | Jump to Category 1 (Harnesses), 2 (AI TUIs), 3 (Terminal), 4 (Utilities) |
-| `Tab` | Catalog list | Collapse the focused category; pressing Tab again before navigating reopens the most recently collapsed category (LIFO stack). Number keys `1`–`4` also expand and jump to a category |
+| `1` / `2` / `3` / `4` / `5` | Catalog list | Jump to Category 1 (Harnesses), 2 (AI TUIs), 3 (Terminal), 4 (Utilities), 5 (Runtimes) |
+| `Tab` | Catalog list | Collapse the focused category; pressing Tab again before navigating reopens the most recently collapsed category (LIFO stack). Number keys `1`–`5` also expand and jump to a category |
 | `Space` | Catalog list | Toggle selected tool (`[ ]` ↔ `[+]`, `[!]` → `[↑]` → `[-]`, `[✓]` ↔ `[-]`) |
 | `u` | Global | Queue updates (`[↑]`) for **all** outdated tools |
 | `U` | Catalog list | Queue update (`[↑]`) for the currently focused tool only |

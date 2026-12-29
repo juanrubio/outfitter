@@ -1,5 +1,6 @@
-// Command docscheck verifies that repository Markdown links resolve and that
-// specifications live only under docs/.
+// Command docscheck verifies that repository Markdown links resolve, that
+// specifications live only under docs/, and that the catalog counts and tables
+// in the README and the specifications match the embedded catalog.
 package main
 
 import (
@@ -23,7 +24,7 @@ func main() {
 	if len(os.Args) > 1 {
 		root = os.Args[1]
 	}
-	if err := run(root); err != nil {
+	if err := check(root); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

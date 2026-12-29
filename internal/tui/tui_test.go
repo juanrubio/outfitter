@@ -358,17 +358,25 @@ func TestFilterCycling(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.filter != filterAll || !strings.Contains(m.View().Content, "[ All (53) ]") {
-		t.Fatalf("initial filter = %q", m.filter)
+	total, installed := len(m.catalog.Tools), 0
+	for _, state := range m.states {
+		if state.IsInstalled() {
+			installed++
+		}
 	}
+	assertFilter := func(want filterMode, badge string) {
+		t.Helper()
+		if m.filter != want {
+			t.Fatalf("filter = %q, want %q", m.filter, want)
+		}
+		if !strings.Contains(m.View().Content, badge) {
+			t.Fatalf("%s filter badge missing, want %q", want, badge)
+		}
+	}
+	assertFilter(filterAll, fmt.Sprintf("[ All (%d) ]", total))
 
 	pressKey(m, 'f', "f")
-	if m.filter != filterOutdated {
-		t.Fatalf("filter = %q, want outdated", m.filter)
-	}
-	if !strings.Contains(m.View().Content, "[ Outdated (6) ]") {
-		t.Fatal("outdated filter badge missing")
-	}
+	assertFilter(filterOutdated, "[ Outdated (6) ]")
 	for _, id := range m.visibleToolIDs() {
 		if !m.states[id].IsOutdated() {
 			t.Errorf("outdated filter includes %s", id)
@@ -385,13 +393,9 @@ func TestFilterCycling(t *testing.T) {
 	}
 
 	pressKey(m, 'f', "f")
-	if m.filter != filterInstalled || !strings.Contains(m.View().Content, "[ Installed (41) ]") {
-		t.Fatalf("filter = %q", m.filter)
-	}
+	assertFilter(filterInstalled, fmt.Sprintf("[ Installed (%d) ]", installed))
 	pressKey(m, 'f', "f")
-	if m.filter != filterUninstalled || !strings.Contains(m.View().Content, "[ Not installed (12) ]") {
-		t.Fatalf("filter = %q", m.filter)
-	}
+	assertFilter(filterUninstalled, fmt.Sprintf("[ Not installed (%d) ]", total-installed))
 	pressKey(m, 'f', "f")
 	if m.filter != filterAll {
 		t.Fatalf("filter wrapped to %q", m.filter)

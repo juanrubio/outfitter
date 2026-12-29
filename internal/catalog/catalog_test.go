@@ -4,8 +4,11 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/pelletier/go-toml/v2"
 
 	"github.com/juanrubio/outfitter/internal/catalog"
 	"github.com/juanrubio/outfitter/internal/domain"
@@ -21,79 +24,48 @@ func TestLoadDefault(t *testing.T) {
 		t.Fatalf("settings = %#v, want %#v", cat.Settings, domain.DefaultSettings())
 	}
 
-	if len(cat.Tools) != 53 {
-		t.Fatalf("tools = %d, want 53", len(cat.Tools))
-	}
-	wantIDs := []string{
-		"claude-code", "codex", "muse", "antigravity-cli", "opencode", "pi", "omp", "gemini-cli", "copilot-cli",
-		"boardwalk", "trailmark", "quotary", "codexbar", "mercadona-cli", "openusage", "synth-city",
-		"tmux", "byobu", "hive", "herdr", "gh", "gh-dash", "lazygit", "fzf", "delta", "glow", "ripgrep", "fd", "jq", "btop",
-		"zoxide", "eza", "bat", "dust", "broot", "tig", "htop", "porthole",
-		"browser-use", "openclaw", "mcporter", "oracle", "summarize", "wacli", "twitter-cli", "hcloud", "aws-cli", "cloudflare-cf", "wrangler", "tailscale", "visidata",
-	}
-	for index, want := range wantIDs {
-		if cat.Tools[index].ID != want {
-			t.Errorf("tool %d = %q, want %q", index, cat.Tools[index].ID, want)
-		}
-	}
-	if len(cat.Categories) != 5 {
-		t.Fatalf("categories = %d, want 5", len(cat.Categories))
-	}
-	if len(cat.Profiles) != 4 {
-		t.Fatalf("profiles = %d, want 4", len(cat.Profiles))
-	}
-
+	// The only complete list of built-in tool IDs in the tests: adding or
+	// removing a tool is meant to change it, and nothing else here.
 	categories := []struct {
 		id    string
 		num   int
 		title string
-		count int
+		tools []string
 	}{
-		{"harnesses", 1, "CODING HARNESSES", 9},
-		{"ai-tuis", 2, "AI TUIS & PERSONAL TOOLS", 7},
-		{"terminal", 3, "TERMINAL & SESSION MANAGEMENT", 22},
-		{"utilities", 4, "AGENT & CLI UTILITIES", 13},
-		{"runtimes", 5, "RUNTIMES", 2},
+		{"harnesses", 1, "CODING HARNESSES", []string{
+			"claude-code", "codex", "muse", "antigravity-cli", "opencode", "pi", "omp", "gemini-cli", "copilot-cli",
+		}},
+		{"ai-tuis", 2, "AI TUIS & PERSONAL TOOLS", []string{
+			"boardwalk", "trailmark", "quotary", "codexbar", "mercadona-cli", "openusage", "synth-city",
+		}},
+		{"terminal", 3, "TERMINAL & SESSION MANAGEMENT", []string{
+			"tmux", "byobu", "hive", "herdr", "gh", "gh-dash", "lazygit", "fzf", "delta", "glow", "ripgrep", "fd", "jq", "btop",
+			"zoxide", "eza", "bat", "dust", "broot", "tig", "htop", "porthole",
+		}},
+		{"utilities", 4, "AGENT & CLI UTILITIES", []string{
+			"browser-use", "openclaw", "mcporter", "oracle", "summarize", "wacli", "twitter-cli", "hcloud", "aws-cli", "cloudflare-cf", "wrangler", "tailscale", "visidata",
+		}},
+		{"runtimes", 5, "RUNTIMES", []string{"node", "uv"}},
 	}
+	if len(cat.Categories) != len(categories) {
+		t.Fatalf("categories = %d, want %d", len(cat.Categories), len(categories))
+	}
+	var wantIDs []string
 	for index, want := range categories {
 		got := cat.Categories[index]
 		if got.ID != want.id || got.Num != want.num || got.Title != want.title {
 			t.Errorf("category %d = %#v, want %#v", index, got, want)
 		}
-		if tools := cat.ToolsByCategory(want.id); len(tools) != want.count {
-			t.Errorf("%s tools = %d, want %d", want.id, len(tools), want.count)
+		if ids := toolIDs(cat.ToolsByCategory(want.id)); !slices.Equal(ids, want.tools) {
+			t.Errorf("%s tools = %v, want %v", want.id, ids, want.tools)
 		}
+		wantIDs = append(wantIDs, want.tools...)
+	}
+	if ids := toolIDs(cat.Tools); !slices.Equal(ids, wantIDs) {
+		t.Errorf("tools = %v, want %v", ids, wantIDs)
 	}
 
-	profiles := map[string]int{
-		"desktop":   51,
-		"server":    41,
-		"harnesses": 9,
-		"minimal":   10,
-	}
-	for id, want := range profiles {
-		profile, ok := cat.ProfileByID(id)
-		if !ok {
-			t.Errorf("profile %q missing", id)
-			continue
-		}
-		if len(profile.Tools) != want {
-			t.Errorf("profile %q tools = %d, want %d", id, len(profile.Tools), want)
-		}
-	}
-
-	if got := len(cat.Profiles[0].Tools); got != 51 {
-		t.Fatalf("desktop profile has %d tools, want 51", got)
-	}
-	if got := len(cat.Profiles[1].Tools); got != 41 {
-		t.Fatalf("server profile has %d tools, want 41", got)
-	}
-	if got := len(cat.Profiles[2].Tools); got != 9 {
-		t.Fatalf("harnesses profile has %d tools, want 9", got)
-	}
-	if got := len(cat.Profiles[3].Tools); got != 10 {
-		t.Fatalf("minimal profile has %d tools, want 10", got)
-	}
+	assertProfilesMatchSource(t, cat)
 
 	for _, tool := range cat.Tools {
 		if tool.ID == "" || tool.Name == "" || tool.Binary == "" || tool.CategoryID == "" {
@@ -288,8 +260,8 @@ tools = ["tmux", "gh", "claude-code", "codex", "openclaw", "boardwalk", "ripgrep
 		t.Fatal(err)
 	}
 
-	if len(cat.Tools) != 54 {
-		t.Fatalf("tools = %d, want 54", len(cat.Tools))
+	if want := len(loadDefault(t).Tools) + 1; len(cat.Tools) != want {
+		t.Fatalf("tools = %d, want %d (built-ins and ttyd)", len(cat.Tools), want)
 	}
 	if len(cat.Categories) != 5 {
 		t.Fatalf("categories = %d, want 5", len(cat.Categories))
@@ -396,8 +368,8 @@ disabled = true
 	if _, ok := cat.ToolByID("btop"); ok {
 		t.Fatal("disabled btop should not be active")
 	}
-	if len(cat.Tools) != 52 {
-		t.Fatalf("tools = %d, want 52", len(cat.Tools))
+	if want := len(loadDefault(t).Tools) - 1; len(cat.Tools) != want {
+		t.Fatalf("tools = %d, want %d (built-ins without btop)", len(cat.Tools), want)
 	}
 
 	for _, profileID := range []string{"desktop", "server"} {
@@ -678,8 +650,8 @@ func TestLoadFromEmptyBytes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cat.Tools) != 53 {
-		t.Fatalf("tools = %d, want 53", len(cat.Tools))
+	if want := len(loadDefault(t).Tools); len(cat.Tools) != want {
+		t.Fatalf("tools = %d, want %d", len(cat.Tools), want)
 	}
 }
 
@@ -691,8 +663,8 @@ func TestLoadUsesDefaultUserCatalogWhenPresent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cat.Tools) != 53 {
-		t.Fatalf("tools without user catalog = %d, want 53", len(cat.Tools))
+	if want := len(loadDefault(t).Tools); len(cat.Tools) != want {
+		t.Fatalf("tools without user catalog = %d, want %d", len(cat.Tools), want)
 	}
 
 	dir := filepath.Join(home, ".config", "outfitter")
@@ -710,6 +682,54 @@ func TestLoadUsesDefaultUserCatalogWhenPresent(t *testing.T) {
 	}
 	if _, ok := cat.ToolByID("home-tool"); !ok {
 		t.Fatal("default user catalog was not loaded")
+	}
+}
+
+// loadDefault returns the embedded catalog, whose tools TestLoadDefault pins.
+func loadDefault(t *testing.T) *catalog.Catalog {
+	t.Helper()
+	cat, err := catalog.LoadDefault()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cat
+}
+
+func toolIDs(tools []domain.Tool) []string {
+	ids := make([]string, 0, len(tools))
+	for _, tool := range tools {
+		ids = append(ids, tool.ID)
+	}
+	return ids
+}
+
+// assertProfilesMatchSource compares the loaded profiles with the lists in the
+// TOML source. A tool's own profiles field overrides those lists on load, so a
+// tool that is missing from one of the two places would change a profile
+// without any error.
+func assertProfilesMatchSource(t *testing.T, cat *catalog.Catalog) {
+	t.Helper()
+	var source struct {
+		Profiles []struct {
+			ID    string   `toml:"id"`
+			Tools []string `toml:"tools"`
+		} `toml:"profiles"`
+	}
+	if err := toml.Unmarshal([]byte(catalog.ExportDefault()), &source); err != nil {
+		t.Fatal(err)
+	}
+	wantIDs := []string{"desktop", "server", "harnesses", "minimal"}
+	if len(source.Profiles) != len(wantIDs) || len(cat.Profiles) != len(wantIDs) {
+		t.Fatalf("profiles = %d loaded, %d in the source, want %v", len(cat.Profiles), len(source.Profiles), wantIDs)
+	}
+	for index, want := range source.Profiles {
+		got := cat.Profiles[index]
+		if got.ID != wantIDs[index] || got.ID != want.ID {
+			t.Errorf("profile %d = %q, source has %q, want %q", index, got.ID, want.ID, wantIDs[index])
+		}
+		if len(want.Tools) == 0 || !slices.Equal(got.Tools, want.Tools) {
+			t.Errorf("profile %q tools = %v, source lists %v", got.ID, got.Tools, want.Tools)
+		}
 	}
 }
 

@@ -158,7 +158,7 @@ func TestHeaderDefaultsAndExtendMeta(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cat.Meta.Mode != catalog.ModeExtend || cat.Meta.Name != "Tweaks" || len(cat.Tools) != 53 {
+	if cat.Meta.Mode != catalog.ModeExtend || cat.Meta.Name != "Tweaks" || len(cat.Tools) != len(loadDefault(t).Tools) {
 		t.Fatalf("extend meta = %#v tools=%d", cat.Meta, len(cat.Tools))
 	}
 	if cat.Meta.EffectiveName() != "Tweaks" {
@@ -264,6 +264,7 @@ source_dir = "~/repos/s"
 }
 
 func TestLoadWithOptionsHomeAndIgnore(t *testing.T) {
+	builtins := len(loadDefault(t).Tools)
 	home := t.TempDir()
 	dir := filepath.Join(home, ".config", "outfitter")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -286,7 +287,7 @@ func TestLoadWithOptionsHomeAndIgnore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cat.Tools) != 53 || cat.Meta.Source != catalog.SourceEmbedded {
+	if len(cat.Tools) != builtins || cat.Meta.Source != catalog.SourceEmbedded {
 		t.Fatalf("ignored cat meta=%#v tools=%d", cat.Meta, len(cat.Tools))
 	}
 
@@ -298,7 +299,7 @@ func TestLoadWithOptionsHomeAndIgnore(t *testing.T) {
 		t.Fatal("broken default catalog should error")
 	}
 	cat, err = catalog.LoadWithOptions(catalog.LoadOptions{HomeDir: home, IgnoreUserCatalog: true})
-	if err != nil || len(cat.Tools) != 53 {
+	if err != nil || len(cat.Tools) != builtins {
 		t.Fatalf("ignore broken: err=%v tools=%d", err, len(cat.Tools))
 	}
 
@@ -324,16 +325,14 @@ func TestTemplates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(seeded.Tools) != 53 || len(seeded.Categories) != 5 || len(seeded.Profiles) != 4 {
+	defaults := loadDefault(t)
+	if len(seeded.Tools) != len(defaults.Tools) || len(seeded.Categories) != len(defaults.Categories) ||
+		len(seeded.Profiles) != len(defaults.Profiles) {
 		t.Fatalf("seeded counts tools=%d cats=%d profiles=%d",
 			len(seeded.Tools), len(seeded.Categories), len(seeded.Profiles))
 	}
 	if seeded.Meta.Mode != catalog.ModeReplace || seeded.Meta.UsesBuiltin {
 		t.Fatalf("seeded meta = %#v", seeded.Meta)
-	}
-	defaults, err := catalog.LoadDefault()
-	if err != nil {
-		t.Fatal(err)
 	}
 	for _, want := range defaults.Tools {
 		got, ok := seeded.ToolByID(want.ID)
@@ -354,7 +353,7 @@ func TestTemplates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(extend.Tools) != 53 || extend.Meta.Mode != catalog.ModeExtend {
+	if len(extend.Tools) != len(defaults.Tools) || extend.Meta.Mode != catalog.ModeExtend {
 		t.Fatalf("extend template tools=%d meta=%#v", len(extend.Tools), extend.Meta)
 	}
 
@@ -369,7 +368,9 @@ func TestEmbeddedExportRegression(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(parsed.Tools) != 53 || len(parsed.Categories) != 5 || len(parsed.Profiles) != 4 {
+	defaults := loadDefault(t)
+	if len(parsed.Tools) != len(defaults.Tools) || len(parsed.Categories) != len(defaults.Categories) ||
+		len(parsed.Profiles) != len(defaults.Profiles) {
 		t.Fatalf("parsed counts tools=%d cats=%d profiles=%d",
 			len(parsed.Tools), len(parsed.Categories), len(parsed.Profiles))
 	}

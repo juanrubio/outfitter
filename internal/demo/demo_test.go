@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/juanrubio/outfitter/internal/catalog"
 	"github.com/juanrubio/outfitter/internal/demo"
 	"github.com/juanrubio/outfitter/internal/domain"
 )
@@ -18,11 +19,15 @@ func TestLoadSnapshot(t *testing.T) {
 	if snapshot.Catalog == nil {
 		t.Fatal("catalog is nil")
 	}
-	if len(snapshot.Catalog.Tools) != 53 {
-		t.Fatalf("catalog tools = %d, want 53", len(snapshot.Catalog.Tools))
+	builtin, err := catalog.LoadDefault()
+	if err != nil {
+		t.Fatal(err)
 	}
-	if len(snapshot.States) != 53 {
-		t.Fatalf("states = %d, want 53", len(snapshot.States))
+	if len(snapshot.Catalog.Tools) != len(builtin.Tools) {
+		t.Fatalf("catalog tools = %d, want %d", len(snapshot.Catalog.Tools), len(builtin.Tools))
+	}
+	if len(snapshot.States) != len(builtin.Tools) {
+		t.Fatalf("states = %d, want %d", len(snapshot.States), len(builtin.Tools))
 	}
 	if !snapshot.MiseInstalled {
 		t.Fatal("demo mise should be installed")
@@ -47,12 +52,17 @@ func TestSnapshotCounts(t *testing.T) {
 		if state.IsInstalled() {
 			installed++
 		}
+		hasOwner := state.BinaryPath != "" && state.Provenance != domain.ProvenanceNone
+		if state.IsInstalled() != hasOwner {
+			t.Errorf("%s: version %q does not fit path %q and provenance %q",
+				id, state.InstalledVersion, state.BinaryPath, state.Provenance)
+		}
 		if state.IsOutdated() {
 			outdated = append(outdated, id)
 		}
 	}
-	if installed != 41 {
-		t.Fatalf("installed = %d, want 41", installed)
+	if installed == 0 || installed == len(snapshot.States) {
+		t.Fatalf("installed = %d of %d, the demo must show both kinds", installed, len(snapshot.States))
 	}
 	wantOutdated := map[string]bool{
 		"codex": true, "muse": true, "trailmark": true, "lazygit": true, "browser-use": true, "node": true,

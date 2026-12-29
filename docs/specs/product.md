@@ -16,7 +16,7 @@
 An AI development environment today spans incompatible installation channels: coding harnesses (`claude`, `codex`, `muse`, `agy`, `opencode`, `pi`, `omp`, `gemini`, `copilot`), terminal workspaces (`tmux`, `hive`, `lazygit`), personal AI TUIs (`boardwalk`, `trailmark`, `quotary`, `codexbar`, `openclaw`, `mercadona-cli`), Python/uv agent tools (`browser-use`), and system utilities (`gh`, `fzf`, `delta`, `glow`, `ripgrep`, `fd`, `jq`, `btop`). Keeping these installed and updated across desktop workstations and headless Ubuntu servers requires remembering a half-dozen package managers, vendor scripts, and Node/Python runtime quirks.
 
 Outfitter provides:
-1. **A curated, extensible catalog** organized into four categories (**Coding Harnesses**, **AI TUIs & Personal Tools**, **Terminal & Session Management**, and **Agent & CLI Utilities**) with built-in selection profiles (**Full Desktop**, **Headless Server / VPS**, **Harnesses Only**, **Minimal**).
+1. **A curated, extensible catalog** organized into categories (**Coding Harnesses**, **AI TUIs & Personal Tools**, **Terminal & Session Management**, **Agent & CLI Utilities**, and **Runtimes**) with built-in selection profiles (**Full Desktop**, **Headless Server / VPS**, **Harnesses Only**, **Minimal**).
 2. **A `mise`-backed installation engine** that auto-bootstraps `mise` into `~/.local/bin/mise` (with SHA-256 verification) when missing, using `mise` to manage GitHub releases (`aqua:` / `github:`), NPM global CLIs (`npm:`), Python tool environments (`pipx:` / `uv`), and language runtimes—so Node-based harnesses like `codex` and `pi` never disappear when switching project Node versions.
 3. **Thin, explicit adapters** for the two places `mise` does not cover: Debian/Ubuntu `apt` packages (`tmux`, `gh`, `btop`) and self-managing vendor installers (`claude`, `muse`, `agy`, `opencode`).
 4. **A two-phase Plan & Apply workflow**: select or deselect tools visually in the TUI, mark outdated tools for upgrade, inspect the exact commands that will run in a dry-run execution plan, and execute them with live per-tool progress and logs.
@@ -153,6 +153,7 @@ When a copy with a different version comes first on `PATH` and hides an installa
 | `quotary` | Quotary | `quotary` | `mise:github` (`juanrubio/quotary`) | `desktop` | Go terminal dashboard for AI subscription capacity, reset times, and token history. |
 | `codexbar` | CodexBar CLI | `codexbar` | `vendor` (`steipete/CodexBar`) | `desktop` | Provider allowance and usage reader CLI used as the backend for Quotary. |
 | `mercadona-cli` | mercadona-cli | `mercadona` | `mise:npm` (`juanrubio/mercadona-cli`) | `desktop`, `server` | Agent-friendly CLI (--json) for Mercadona carts, orders, and checkout flows. |
+| `openusage` | OpenUsage | `openusage` | `mise:github` (`janekbaraniewski/openusage`) | `desktop`, `server` | Terminal dashboard for AI coding-tool usage, quota, and spend across Claude, Codex, Cursor, Copilot, Gemini, and OpenRouter. |
 | `synth-city` | Albiex Synth City TUI | `synth` | `mise:github` (`albiexai/synth-city`) | `desktop`, `server` | Terminal client for viewing Synth City factories and agent teams. |
 
 ### Category 3: Terminal & Session Management (`terminal`)
@@ -197,6 +198,12 @@ When a copy with a different version comes first on `PATH` and hides an installa
 | `wrangler` | Wrangler | `wrangler` | `mise:npm` (`wrangler`) | `desktop`, `server` | Cloudflare Workers CLI to build, preview, and deploy Workers and Pages. |
 | `tailscale` | Tailscale | `tailscale` | `apt` (`tailscale`) | `desktop`, `server` | WireGuard-based mesh VPN CLI; requires the Tailscale APT repo and a one-time tailscale up login. |
 | `visidata` | VisiData | `vd` | `uv` (`visidata`) | `desktop`, `server` | Interactive terminal spreadsheet and tabular data explorer for CSV, JSONL, and SQLite. |
+
+### Category 5: Runtimes (`runtimes`)
+| ID | Name | Binary | Backend | Default Profiles | Description |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `node` | Node.js | `node` | `mise:github` (`node`) | none | Node.js LTS runtime (global mise request); required by npm-backed tools. |
+| `uv` | uv | `uv` | `mise:github` (`uv`) | none | uv Python package manager (global mise request); required by uv-backed tools. |
 
 ---
 

@@ -58,7 +58,7 @@ func TestCheckReportsSelfUpdate(t *testing.T) {
 }
 
 func TestStatusReportsCachedSelfUpdateWithoutChangingJSON(t *testing.T) {
-	deps, _ := testDeps(t)
+	deps, cat := testDeps(t)
 	deps.CachedSelf = func(_ *catalog.Catalog) engine.SelfState { return outdatedSelfState() }
 	out, err := runCLI(t, deps, "status")
 	if err != nil {
@@ -76,8 +76,8 @@ func TestStatusReportsCachedSelfUpdateWithoutChangingJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &entries); err != nil {
 		t.Fatalf("status JSON should remain an entries array: %v", err)
 	}
-	if len(entries) != 53 {
-		t.Fatalf("status entries = %d, want 53", len(entries))
+	if len(entries) != len(cat.Tools) {
+		t.Fatalf("status entries = %d, want %d", len(entries), len(cat.Tools))
 	}
 }
 
