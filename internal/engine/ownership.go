@@ -182,7 +182,7 @@ func (i *Inspector) dpkgOwner(ctx context.Context, path, resolved string) string
 	}
 	// Each run reads every package's file list, so ask once for all names. The
 	// command fails when any name is unknown but still prints the others.
-	out, _ := i.Runner.Run(ctx, "dpkg-query", append([]string{"-S"}, names...)...)
+	out, _ := i.Runner.Output(ctx, "dpkg-query", append([]string{"-S"}, names...)...)
 	owners := make(map[string]string)
 	for line := range strings.Lines(string(out)) {
 		pkg, file, found := strings.Cut(strings.TrimSpace(line), ": ")
